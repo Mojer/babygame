@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>花園鬼抓人｜Baby Games</title><link rel="stylesheet" href="style.css"><script defer src="engine.js"></script><script defer src="audio.js"></script><script defer src="game.js"></script></head>
+<body>
+<main id="home">
+  <a class="home-link" href="../index.html#solo">‹　遊戲首頁</a>
+  <div class="welcome"><h1><img src="assets/cover.jpg" alt="花園鬼抓人：六位花園夥伴繞著花圃追逐" width="1536" height="1024"></h1>
+  <button class="primary" id="enter">進入花園　→</button></div>
+</main>
+<main id="lobby" hidden>
+  <nav><button id="back">‹　返回封面</button><span>單人遊戲　·　10 分鐘</span></nav>
+  <section class="album"><header><h1>選擇花園夥伴</h1><p>選一位花園夥伴，和其他五位玩鬼抓人。</p></header>
+  <div id="choices" role="group" aria-label="選擇角色"></div>
+  <footer><div><strong>玩法</strong><p>拖曳搖桿追人或逃跑。被抓加一分，立刻換你當鬼。<br>十分鐘內，被抓最少次就獲勝！</p></div><button class="primary" id="start">開始追逐　→</button></footer></section>
+</main>
+<main id="game" hidden><header id="hud"><b id="round"></b><div id="scores" aria-label="被抓次數"></div><b id="timer"></b><button id="sound" aria-label="靜音" aria-pressed="false">♫</button><button id="pause" aria-label="暫停遊戲">Ⅱ</button></header>
+<div id="field"><div id="world"><div id="actors"></div></div><div id="map" aria-label="花園全圖"><div id="dots"></div></div><div id="stick" aria-label="移動搖桿"><i></i></div></div>
+<section id="overlay" hidden><div class="dialog"><h2 id="heading"></h2><p id="message"></p><ol id="ranking"></ol><button class="primary" id="action"></button><button id="choose">回到選角</button></div></section></main>
+</body></html>

@@ -240,6 +240,8 @@
     }
     .wide .art { aspect-ratio: 16 / 7; }
     .art img { width: 100%; height: 100%; object-fit: cover; }
+    [data-game="garden-tag"] .art { aspect-ratio: 3 / 2; }
+    [data-game="garden-tag"] .art img { object-fit: contain; }
     .art .emoji { font-size: 58px; line-height: 1; }
     .art .badge, .shot .badge {
       position: absolute; top: 10px; left: 10px; margin: 0;
@@ -434,6 +436,11 @@
     <section id="solo">
       <h2>一個人玩</h2>
       <ul class="grid">
+        <li class="wide"><a class="card tile rise" style="--i:1" data-game="garden-tag" href="./garden-tag/index.html">
+          <span class="art"><img src="garden-tag/assets/cover.jpg" alt="花園鬼抓人封面，六位角色繞著花圃追逐" loading="lazy" width="1536" height="1024"></span>
+          <p class="name">花園鬼抓人<span class="last">上次玩的</span></p>
+          <p class="desc">選一隻公仔，繞著花圃追逐！十分鐘內被抓最少次就獲勝。</p>
+        </a></li>
         <li class="wide"><a class="card tile rise" style="--i:2" data-game="miniature-city" href="./miniature-city/dist/">
           <span class="art"><img src="miniature-city/preview.jpg" alt="微縮城市中的建築、樹木與高架列車" loading="lazy" width="1440" height="900"><span class="tag badge">新作</span></span>
           <p class="name">小日子城市<span class="last">上次玩的</span></p>
