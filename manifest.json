@@ -3,8 +3,8 @@
   "short_name": "寶貝遊戲",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#f0f2f5",
+  "background_color": "#fbf5ec",
+  "theme_color": "#fbf5ec",
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -14,6 +14,11 @@
     {
       "src": "icons/icon-512.png",
       "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-1024.png",
+      "sizes": "1024x1024",
       "type": "image/png"
     }
   ]
