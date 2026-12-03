@@ -221,38 +221,77 @@
     }
     h2 small { font-size: 13px; font-weight: 700; color: var(--text-soft); }
 
-    /* ---------- 遊戲磚格 ---------- */
-    .grid {
-      list-style: none;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
-    .grid .wide { grid-column: 1 / -1; }
+    /* ---------- 大卡格（3D 世界） ---------- */
+    .worlds, .rows { list-style: none; display: grid; gap: 12px; }
+    .worlds { grid-template-columns: 1fr; }
     .tile { padding: 8px 8px 12px; height: 100%; }
     .art {
       position: relative;
-      aspect-ratio: 4 / 3;
+      aspect-ratio: 16 / 9;
       border-radius: var(--r-tile);
       background: var(--art-bg, var(--bg));
       overflow: hidden;
       display: grid; place-items: center;
     }
-    .wide .art { aspect-ratio: 16 / 7; }
     .art img { width: 100%; height: 100%; object-fit: cover; }
-    [data-game="garden-tag"] .art { aspect-ratio: 3 / 2; }
-    [data-game="garden-tag"] .art img { object-fit: contain; }
-    .art .emoji { font-size: 58px; line-height: 1; }
     .art .badge, .shot .badge {
       position: absolute; top: 10px; left: 10px; margin: 0;
       color: #fff; background: var(--badge);
       box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
     }
-    .art.word img { object-fit: contain; height: 118%; margin-top: 12%; }
     .art.faces { display: flex; align-items: center; justify-content: center; gap: 6%; }
-    .art.faces img { width: 38%; max-width: 128px; height: auto; }
-    .wide .art.faces img { width: 26%; }
+    .art.faces img { width: 26%; max-width: 128px; height: auto; }
     .art.faces .vs { font-size: 15px; font-weight: 900; color: var(--text-soft); }
+
+    /* ---------- 小卡清單（經典小遊戲） ---------- */
+    .rows { grid-template-columns: 1fr; margin-top: 12px; }
+    h3 {
+      display: flex; align-items: baseline; gap: 8px;
+      font-size: 17px; font-weight: 900;
+      padding: 22px 4px 0;
+    }
+    h3 small { font-size: 13px; font-weight: 700; color: var(--text-soft); }
+    .row, .resume {
+      display: flex; align-items: center; gap: 14px;
+      padding: 10px 16px 10px 10px;
+      border-radius: var(--r-tile);
+      height: 100%;
+    }
+    .row::after {
+      content: ""; flex: none; margin-left: auto;
+      width: 9px; height: 9px;
+      border-top: 2.5px solid var(--text-soft); border-right: 2.5px solid var(--text-soft);
+      transform: rotate(45deg);
+      opacity: .6;
+    }
+    .icon {
+      flex: none;
+      width: 64px; height: 64px;
+      border-radius: 14px;
+      background: var(--art-bg, var(--bg));
+      overflow: hidden;
+      display: grid; place-items: center;
+    }
+    .icon img { width: 100%; height: 100%; object-fit: cover; }
+    .icon .emoji { font-size: 34px; line-height: 1; }
+    .icon.faces { display: flex; justify-content: center; }
+    .icon.faces img { width: 50%; height: auto; object-fit: contain; }
+    .row .txt, .resume .txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .row .name { font-size: 16px; font-weight: 900; line-height: 1.35; }
+    .row .desc { font-size: 13px; color: var(--text-soft); line-height: 1.45; }
+
+    /* ---------- 繼續玩 ---------- */
+    .resume { margin-bottom: 14px; padding-right: 10px; }
+    .resume[hidden] { display: none; }
+    .resume .icon { width: 56px; height: 56px; border-radius: 12px; }
+    .resume .hint { font-size: 12px; font-weight: 800; color: var(--text-soft); }
+    .resume .name { font-size: 17px; font-weight: 900; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .resume .go {
+      flex: none; margin-left: auto;
+      font-size: 15px; font-weight: 800;
+      color: var(--accent-text); background: var(--accent);
+      border-radius: 999px; padding: 10px 18px;
+    }
     .tile .desc, .tile .name { display: block; }
     .tile .name { font-size: 16px; font-weight: 900; line-height: 1.35; padding: 10px 6px 0; }
     .tile .desc { font-size: 13px; color: var(--text-soft); line-height: 1.45; padding: 2px 6px 0; }
@@ -293,9 +332,7 @@
       .feature { grid-template-columns: 1.1fr 1fr; }
       .feature .shot { height: 300px; }
       .feature .body { justify-content: center; gap: 18px; padding: 28px; }
-      .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; }
-      .grid .wide { grid-column: span 2; }
-      .grid .full { grid-column: 1 / -1; }
+      .worlds, .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
     /* ---------- 平板：放寬版面，精選兩張並排 ---------- */
@@ -326,14 +363,21 @@
       .top-pick .tile-actions { margin-top: auto; }
       .feature .shot { height: 340px; }
 
-      .grid { gap: 18px; }
+      .worlds { gap: 18px; }
+      .rows { gap: 14px; margin-top: 14px; }
+      h3 { font-size: 19px; padding-top: 28px; }
       .tile { padding: 10px 10px 14px; }
       .tile .name { font-size: 18px; }
       .tile .desc { font-size: 14px; }
-      .art .emoji { font-size: 72px; }
+      .row .name { font-size: 17px; }
+      .resume { max-width: 560px; }
       .install { max-width: 560px; }
     }
     /* 橫式平板：壓低精選圖，第一屏就看得到分類內容 */
+    @media (min-width: 1024px) {
+      .worlds, .rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      #duo .worlds, #duo .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
     @media (min-width: 1024px) and (orientation: landscape) {
       .top-pick .art { aspect-ratio: 2 / 1; }
       .feature .shot { height: 300px; }
@@ -386,6 +430,12 @@
       <h1>寶貝遊戲選單</h1>
     </header>
 
+    <a id="resume" class="card resume" hidden>
+      <span class="icon"></span>
+      <span class="txt"><span class="hint">上次玩到這裡</span><span class="name"></span></span>
+      <span class="go">繼續玩</span>
+    </a>
+
     <nav class="cats rise" aria-label="遊戲分類">
       <ul>
         <li><a href="#new" aria-current="true"><span aria-hidden="true">✨</span>精選新作</a></li>
@@ -398,7 +448,7 @@
     <section id="new">
     <h2>精選新作 <small>最新最好玩</small></h2>
     <div class="card tile rise top-pick" style="--i:0">
-      <span class="art"><img src="thumbs/zombie.jpg" alt="" width="800" height="350"><span class="tag badge">新作</span></span>
+      <span class="art"><img src="thumbs/zombie.jpg" alt="" width="800" height="350"><span class="tag badge" data-new="2026-10-11" hidden>新作</span></span>
       <p class="name">屍潮超載<span class="last">上次玩的</span></p>
       <p class="desc">茜和宇對抗成千上萬的殭屍，連鎖爆破清場，撐過 10 分鐘！</p>
       <span class="actions tile-actions">
@@ -434,76 +484,74 @@
     </section>
 
     <section id="solo">
-      <h2>一個人玩</h2>
-      <ul class="grid">
-        <li class="wide"><a class="card tile rise" style="--i:1" data-game="garden-tag" href="./garden-tag/index.html">
-          <span class="art"><img src="garden-tag/assets/cover.jpg" alt="花園鬼抓人封面，六位角色繞著花圃追逐" loading="lazy" width="1536" height="1024"></span>
+      <h2>一個人玩 <small>3D 世界與冒險</small></h2>
+      <ul class="worlds">
+        <li><a class="card tile rise" style="--i:1" data-game="garden-tag" href="./garden-tag/index.html">
+          <span class="art"><img src="garden-tag/assets/cover.jpg" alt="花園鬼抓人封面，六位角色繞著花圃追逐" loading="lazy" width="1536" height="1024" style="object-position:50% 30%"><span class="tag badge" data-new="2026-12-02" hidden>新作</span></span>
           <p class="name">花園鬼抓人<span class="last">上次玩的</span></p>
           <p class="desc">選一隻公仔，繞著花圃追逐！十分鐘內被抓最少次就獲勝。</p>
         </a></li>
-        <li class="wide"><a class="card tile rise" style="--i:2" data-game="miniature-city" href="./miniature-city/dist/">
-          <span class="art"><img src="miniature-city/preview.jpg" alt="微縮城市中的建築、樹木與高架列車" loading="lazy" width="1440" height="900"><span class="tag badge">新作</span></span>
-          <p class="name">小日子城市<span class="last">上次玩的</span></p>
-          <p class="desc">轉一轉迷你城市，看列車繞城、直升機起降！</p>
-        </a></li>
-        <li class="wide"><a class="card tile rise" style="--i:2" data-game="aoyama-railway" href="./aoyama-railway/aoyama-railway.html">
-          <span class="art"><img src="aoyama-railway/preview.jpg" alt="青山町街區、湖泊、雪山與 8 字形鐵道，高鐵高架橋東西橫越的模型全景" loading="lazy" width="1200" height="525"><span class="tag badge">新作</span></span>
-          <p class="name">青山線模型鐵道<span class="last">上次玩的</span></p>
-          <p class="desc">8 字形鐵道鑽山洞繞山頂，高鐵從頭頂呼嘯而過，還能換開蒸汽、藍皮車或電聯車！</p>
-        </a></li>
-        <li class="wide"><a class="card tile rise" style="--i:2" data-game="prehistoric-island" href="./prehistoric-island/prehistoric_island.html">
-          <span class="art"><img src="prehistoric-island/preview.jpg" alt="冒煙火山、瀑布與恐龍漫步的史前小島" loading="lazy" width="1200" height="525"><span class="tag badge">新作</span></span>
-          <p class="name">史前恐龍島<span class="last">上次玩的</span></p>
-          <p class="desc">看恐龍散步、喝水，呼叫恐龍、切換天氣和白天黑夜，還能看見海底！</p>
-        </a></li>
-        <li class="wide"><a class="card tile rise" style="--i:2" data-game="lego-models" href="./lego-models/fury.html">
-          <span class="art"><img src="lego-models/preview.jpg" alt="LEGO 積木拼成的 Fury 雪曼戰車、TK-16 戰車與 BOLT-01 機器人" loading="lazy" width="1200" height="525"><span class="tag badge">新作</span></span>
+        <li><a class="card tile rise" style="--i:2" data-game="lego-models" href="./lego-models/fury.html">
+          <span class="art"><img src="lego-models/preview.jpg" alt="LEGO 積木拼成的 Fury 雪曼戰車、TK-16 戰車與 BOLT-01 機器人" loading="lazy" width="1200" height="525"><span class="tag badge" data-new="2026-11-28" hidden>新作</span></span>
           <p class="name">LEGO 模型工坊<span class="last">上次玩的</span></p>
           <p class="desc">轉一轉雪曼戰車、TK-16 和機器人，一步步看怎麼用真的積木拼出來！</p>
         </a></li>
-        <li class="wide"><a class="card tile rise" style="--i:2" data-game="school" href="./baby_school_rush/dist/">
-          <span class="art"><img src="thumbs/school.jpg" alt="" width="700" height="394"></span>
+        <li><a class="card tile rise" style="--i:3" data-game="aoyama-railway" href="./aoyama-railway/aoyama-railway.html">
+          <span class="art"><img src="aoyama-railway/preview.jpg" alt="青山町街區、湖泊、雪山與 8 字形鐵道，高鐵高架橋東西橫越的模型全景" loading="lazy" width="1200" height="525"><span class="tag badge" data-new="2026-11-26" hidden>新作</span></span>
+          <p class="name">青山線模型鐵道<span class="last">上次玩的</span></p>
+          <p class="desc">8 字形鐵道鑽山洞繞山頂，高鐵從頭頂呼嘯而過，還能換開蒸汽、藍皮車或電聯車！</p>
+        </a></li>
+        <li><a class="card tile rise" style="--i:4" data-game="prehistoric-island" href="./prehistoric-island/prehistoric_island.html">
+          <span class="art"><img src="prehistoric-island/preview.jpg" alt="冒煙火山、瀑布與恐龍漫步的史前小島" loading="lazy" width="1200" height="525"><span class="tag badge" data-new="2026-11-26" hidden>新作</span></span>
+          <p class="name">史前恐龍島<span class="last">上次玩的</span></p>
+          <p class="desc">看恐龍散步、喝水，呼叫恐龍、切換天氣和白天黑夜，還能看見海底！</p>
+        </a></li>
+        <li><a class="card tile rise" style="--i:5" data-game="miniature-city" href="./miniature-city/dist/">
+          <span class="art"><img src="miniature-city/preview.jpg" alt="微縮城市中的建築、樹木與高架列車" loading="lazy" width="1440" height="900"><span class="tag badge" data-new="2026-11-08" hidden>新作</span></span>
+          <p class="name">小日子城市<span class="last">上次玩的</span></p>
+          <p class="desc">轉一轉迷你城市，看列車繞城、直升機起降！</p>
+        </a></li>
+        <li><a class="card tile rise" style="--i:6" data-game="school" href="./baby_school_rush/dist/">
+          <span class="art"><img src="thumbs/school.jpg" alt="" loading="lazy" width="700" height="394"></span>
           <p class="name">上學衝衝衝～<span class="last">上次玩的</span></p>
           <p class="desc">跳過障礙、收集星星，準時抵達學校！</p>
         </a></li>
-        <li><a class="card tile rise" style="--i:3" data-game="word" href="./babyworddefense/">
-          <span class="art word c-paper"><img src="thumbs/word.jpg" alt="" loading="lazy" width="390" height="520"></span>
-          <p class="name">怪獸單字防衛隊<span class="last">上次玩的</span></p>
-          <p class="desc">聽英文拆炸彈，守護城市</p>
+      </ul>
+
+      <h3>經典小遊戲 <small>點一下馬上開始</small></h3>
+      <ul class="rows">
+        <li><a class="card row rise" style="--i:7" data-game="word" href="./babyworddefense/">
+          <span class="icon c-paper"><img src="thumbs/word.jpg" alt="" loading="lazy" width="390" height="520"></span>
+          <span class="txt"><span class="name">怪獸單字防衛隊<span class="last">上次玩的</span></span><span class="desc">聽英文拆炸彈，守護城市</span></span>
         </a></li>
-        <li><a class="card tile rise" style="--i:4" data-game="goblin" href="https://goblin-wardens-arena.kuma-informa-2811.chatgpt.site/" target="_blank" rel="noopener">
-          <span class="art c-forest"><span class="emoji" aria-hidden="true">🛡️</span></span>
-          <p class="name">暮林守衛<span class="last">上次玩的</span></p>
-          <p class="desc">3D 劍盾生存，擊退哥布林</p>
+        <li><a class="card row rise" style="--i:8" data-game="goblin" href="https://goblin-wardens-arena.kuma-informa-2811.chatgpt.site/" target="_blank" rel="noopener">
+          <span class="icon c-forest"><span class="emoji" aria-hidden="true">🛡️</span></span>
+          <span class="txt"><span class="name">暮林守衛<span class="last">上次玩的</span></span><span class="desc">3D 劍盾生存，擊退哥布林</span></span>
         </a></li>
-        <li><a class="card tile rise" style="--i:5" data-game="ball" href="https://mojer.github.io/babygame/babyball" target="_blank" rel="noopener">
-          <span class="art c-red"><span class="emoji" aria-hidden="true">🎯</span></span>
-          <p class="name">寶貝被球K<span class="last">上次玩的</span></p>
-          <p class="desc">閃開飛來的球球！</p>
+        <li><a class="card row rise" style="--i:9" data-game="ball" href="https://mojer.github.io/babygame/babyball" target="_blank" rel="noopener">
+          <span class="icon c-red"><span class="emoji" aria-hidden="true">🎯</span></span>
+          <span class="txt"><span class="name">寶貝被球K<span class="last">上次玩的</span></span><span class="desc">閃開飛來的球球！</span></span>
         </a></li>
-        <li><a class="card tile rise" style="--i:6" data-game="pickup" href="https://mojer.github.io/babygame/babypickup" target="_blank" rel="noopener">
-          <span class="art c-green"><span class="emoji" aria-hidden="true">🥦</span></span>
-          <p class="name">寶貝撿菜菜<span class="last">上次玩的</span></p>
-          <p class="desc">把掉下來的菜菜接住</p>
+        <li><a class="card row rise" style="--i:10" data-game="pickup" href="https://mojer.github.io/babygame/babypickup" target="_blank" rel="noopener">
+          <span class="icon c-green"><span class="emoji" aria-hidden="true">🥦</span></span>
+          <span class="txt"><span class="name">寶貝撿菜菜<span class="last">上次玩的</span></span><span class="desc">把掉下來的菜菜接住</span></span>
         </a></li>
-        <li><a class="card tile rise" style="--i:7" data-game="run" href="https://mojer.github.io/babygame/Baby Run" target="_blank" rel="noopener">
-          <span class="art c-orange"><span class="emoji" aria-hidden="true">🏃</span></span>
-          <p class="name">寶貝跑跑跑<span class="last">上次玩的</span></p>
-          <p class="desc">向前衝，跳過障礙！</p>
+        <li><a class="card row rise" style="--i:11" data-game="run" href="https://mojer.github.io/babygame/Baby Run" target="_blank" rel="noopener">
+          <span class="icon c-orange"><span class="emoji" aria-hidden="true">🏃</span></span>
+          <span class="txt"><span class="name">寶貝跑跑跑<span class="last">上次玩的</span></span><span class="desc">向前衝，跳過障礙！</span></span>
         </a></li>
-        <li><a class="card tile rise" style="--i:8" data-game="robot" href="https://mojer.github.io/babygame/babyrobotshooter" target="_blank" rel="noopener">
-          <span class="art c-blue"><span class="emoji" aria-hidden="true">🤖</span></span>
-          <p class="name">寶貝機器人射擊<span class="last">上次玩的</span></p>
-          <p class="desc">瞄準機器人，射擊！</p>
+        <li><a class="card row rise" style="--i:12" data-game="robot" href="https://mojer.github.io/babygame/babyrobotshooter" target="_blank" rel="noopener">
+          <span class="icon c-blue"><span class="emoji" aria-hidden="true">🤖</span></span>
+          <span class="txt"><span class="name">寶貝機器人射擊<span class="last">上次玩的</span></span><span class="desc">瞄準機器人，射擊！</span></span>
         </a></li>
       </ul>
     </section>
 
     <section id="duo">
       <h2>兩個人一起玩 <small>找爸爸媽媽或好朋友</small></h2>
-      <ul class="grid">
-        <li class="wide"><div class="card tile rise" style="--i:9">
-          <span class="art"><img src="xiangqi3d/preview.jpg?v=2" alt="Q 版象棋王國標題，紅俥撞飛黑方小兵" loading="lazy" width="1600" height="700"><span class="tag badge">新作</span></span>
+      <ul class="worlds">
+        <li><div class="card tile rise" style="--i:1">
+          <span class="art"><img src="xiangqi3d/preview.jpg?v=2" alt="Q 版象棋王國標題，紅俥撞飛黑方小兵" loading="lazy" width="1600" height="700" style="object-position:85% 50%"><span class="tag badge" data-new="2026-11-21" hidden>新作</span></span>
           <p class="name">Q 版象棋王國<span class="last">上次玩的</span></p>
           <p class="desc">Q 版小兵上戰場！一起下棋、跟電腦對戰，還有 12 關教學。</p>
           <span class="actions tile-actions">
@@ -511,7 +559,7 @@
             <a class="trailer" href="https://youtu.be/DTueXir6ZEU" target="_blank" rel="noopener">看預告片</a>
           </span>
         </div></li>
-        <li class="wide"><a class="card tile rise" style="--i:9" data-game="hockey" href="https://mojer.github.io/babygame/babyhockey" target="_blank" rel="noopener">
+        <li><a class="card tile rise" style="--i:2" data-game="hockey" href="https://mojer.github.io/babygame/babyhockey" target="_blank" rel="noopener">
           <span class="art faces c-ice">
             <img src="babyhockey/assets/ch_01_s.png" alt="" loading="lazy" width="256" height="256">
             <span class="vs" aria-hidden="true">VS</span>
@@ -520,32 +568,25 @@
           <p class="name">桌上冰球大亂鬥<span class="last">上次玩的</span></p>
           <p class="desc">60 秒內誰進球比較多？</p>
         </a></li>
-        <li><a class="card tile rise" style="--i:10" data-game="race" href="https://mojer.github.io/babygame/babyballrace" target="_blank" rel="noopener">
-          <span class="art faces c-gold">
-            <img src="babyballrace2/assets/ch_02_s.png" alt="" loading="lazy" width="256" height="256">
-            <img src="babyballrace2/assets/ch_05_s.png" alt="" loading="lazy" width="256" height="256">
-          </span>
-          <p class="name">滾珠大作戰<span class="last">上次玩的</span></p>
-          <p class="desc">誰的球先到終點？</p>
+      </ul>
+      <ul class="rows">
+        <li><a class="card row rise" style="--i:3" data-game="race" href="https://mojer.github.io/babygame/babyballrace" target="_blank" rel="noopener">
+          <span class="icon faces c-gold"><img src="babyballrace2/assets/ch_02_s.png" alt="" loading="lazy" width="256" height="256"><img src="babyballrace2/assets/ch_05_s.png" alt="" loading="lazy" width="256" height="256"></span>
+          <span class="txt"><span class="name">滾珠大作戰<span class="last">上次玩的</span></span><span class="desc">誰的球先到終點？</span></span>
         </a></li>
-        <li><a class="card tile rise" style="--i:11" data-game="race2" href="https://mojer.github.io/babygame/babyballrace2" target="_blank" rel="noopener">
-          <span class="art faces c-purple">
-            <img src="babyballrace2/assets/ch_03_s.png" alt="" loading="lazy" width="256" height="256">
-            <img src="babyballrace2/assets/ch_06_s.png" alt="" loading="lazy" width="256" height="256">
-          </span>
-          <p class="name">滾珠大作戰 2<span class="last">上次玩的</span></p>
-          <p class="desc">整張地圖一眼看完</p>
+        <li><a class="card row rise" style="--i:4" data-game="race2" href="https://mojer.github.io/babygame/babyballrace2" target="_blank" rel="noopener">
+          <span class="icon faces c-purple"><img src="babyballrace2/assets/ch_03_s.png" alt="" loading="lazy" width="256" height="256"><img src="babyballrace2/assets/ch_06_s.png" alt="" loading="lazy" width="256" height="256"></span>
+          <span class="txt"><span class="name">滾珠大作戰 2<span class="last">上次玩的</span></span><span class="desc">整張地圖一眼看完</span></span>
         </a></li>
       </ul>
     </section>
 
     <section id="story">
       <h2>說故事練習 <small>比賽前一起練習</small></h2>
-      <ul class="grid">
-        <li class="wide"><a class="card tile rise" style="--i:12" data-game="story-dinosaur" href="./baby_story_chien/dinosaur.html">
-          <span class="art c-green"><span class="emoji" aria-hidden="true">🦖</span></span>
-          <p class="name">你看起來好像很好吃<span class="last">上次玩的</span></p>
-          <p class="desc">五幕分段練習，注音、表演提示和計時</p>
+      <ul class="rows">
+        <li><a class="card row rise" style="--i:1" data-game="story-dinosaur" href="./baby_story_chien/dinosaur.html">
+          <span class="icon c-green"><span class="emoji" aria-hidden="true">🦖</span></span>
+          <span class="txt"><span class="name">你看起來好像很好吃<span class="last">上次玩的</span></span><span class="desc">五幕分段練習，注音、表演提示和計時</span></span>
         </a></li>
       </ul>
     </section>
@@ -557,13 +598,43 @@
   </div>
 
 <script>
+  // 「新作」標籤只在上架 21 天內顯示，過期自動消失
+  (function () {
+    var now = Date.now();
+    document.querySelectorAll('[data-new]').forEach(function (b) {
+      var t = Date.parse(b.dataset.new);
+      if (now - t < 21 * 864e5) b.hidden = false;
+    });
+  })();
+
   // 記住上次玩的遊戲，下次打開時標出來（瀏覽器不允許儲存時就略過）
   (function () {
     var KEY = 'babygame:last';
+    function showResume(a) {
+      var card = a.closest('.card');
+      var r = document.getElementById('resume');
+      var nameEl = card.querySelector('.name');
+      var name = nameEl.firstChild.textContent.trim();
+      var pic = card.querySelector('.art img, .icon img, .shot img');
+      var emoji = card.querySelector('.emoji');
+      var icon = r.querySelector('.icon');
+      var src = card.querySelector('.icon, .art');
+      if (src) icon.className = 'icon ' + Array.prototype.filter.call(src.classList, function (c) { return c.indexOf('c-') === 0; }).join(' ');
+      if (pic) icon.appendChild(Object.assign(document.createElement('img'), { src: pic.getAttribute('src'), alt: '' }));
+      else if (emoji) icon.appendChild(emoji.cloneNode(true));
+      r.querySelector('.name').textContent = name;
+      r.href = a.getAttribute('href');
+      if (a.target) { r.target = a.target; r.rel = 'noopener'; }
+      r.setAttribute('aria-label', '繼續玩 ' + name);
+      r.hidden = false;
+    }
     var last = null;
     try { last = localStorage.getItem(KEY); } catch (e) {}
     document.querySelectorAll('[data-game]').forEach(function (a) {
-      if (a.dataset.game === last) a.closest('.card').classList.add('is-last');
+      if (a.dataset.game === last) {
+        a.closest('.card').classList.add('is-last');
+        showResume(a);
+      }
       a.addEventListener('click', function () {
         try { localStorage.setItem(KEY, a.dataset.game); } catch (e) {}
       });
