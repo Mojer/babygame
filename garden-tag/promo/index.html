@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>花園鬼抓人 Promo</title>
+<style>
+  @font-face { font-family: 'GenSen'; src: url(fonts/GenSenRounded2TW-H.otf); font-weight: 900; }
+  @font-face { font-family: 'NotoTC'; src: url(fonts/NotoSansTC-Black.otf); font-weight: 900; }
+  @font-face { font-family: 'SFBlack'; src: url(fonts/SF-Pro-Display-BlackItalic.otf); font-weight: 900; font-style: italic; }
+  body { margin: 0; background: #222; color: #eee; font: 13px/1.4 Menlo, monospace; }
+  canvas { display: block; width: 100%; max-width: 1920px; height: auto; margin: 0 auto; }
+  .bar { display: flex; gap: 12px; align-items: center; padding: 8px 16px; }
+  input[type=range] { flex: 1; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<div class="bar"><button id="play">▶</button><input id="seek" type="range" min="0" max="75" step="0.05" value="0"><span id="info"></span></div>
+<audio id="audio" src="out/soundtrack.wav" preload="auto"></audio>
+<script type="module">
+import { createFilm, loadAssets } from './film.js';
+const beats = await fetch('beats.json', { cache: 'no-store' }).then(r => r.json());
+await Promise.all(["900 100px GenSen", "900 100px NotoTC", "italic 900 100px SFBlack"].map(f => document.fonts.load(f, '花園鬼抓人ABC0123')));
+const A = await loadAssets();
+const canvas = document.getElementById('c');
+const film = createFilm(canvas, beats, A);
+const q = new URLSearchParams(location.search); globalThis.TAG_STYLE = q.get('tag') || 'run'; const sink = q.get('sink') ? `http://127.0.0.1:${q.get('sink')}` : '';
+const post = (p, body) => fetch(sink + p, { method: 'POST', body });
+const blob = () => new Promise(r => canvas.toBlob(r, 'image/png'));
+if (q.has('snap')) {
+  for (const b of q.get('snap').split(',').map(Number)) { film.drawFrame(b * film.spb); await post('/snap/' + b, await blob()); }
+  await post('/done', 'snap');
+} else if (q.has('render')) {
+  const fps = beats.fps, from = +(q.get('from') ?? 0), to = +(q.get('to') ?? Math.round(film.duration * fps));
+  for (let f = from; f < to; f++) { film.drawFrame(f / fps); await post('/frame/' + String(f).padStart(4, '0'), await blob()); }
+  await post('/done', 'render');
+} else {
+  const seek = document.getElementById('seek'), info = document.getElementById('info'), audio = document.getElementById('audio');
+  let playing = false, t0 = 0, start = 0;
+  const show = t => { film.drawFrame(t); info.textContent = `${t.toFixed(2)}s  beat ${(t / film.spb).toFixed(2)}`; };
+  seek.oninput = () => { playing = false; audio.pause(); show(+seek.value * film.spb); };
+  document.getElementById('play').onclick = () => {
+    playing = !playing; if (!playing) return audio.pause();
+    t0 = +seek.value * film.spb; start = performance.now(); audio.currentTime = t0; audio.play().catch(() => {});
+    const loop = () => { if (!playing) return; const t = t0 + (performance.now() - start) / 1000; if (t > film.duration) { playing = false; return; } seek.value = t / film.spb; show(t); requestAnimationFrame(loop); };
+    loop();
+  };
+  show(+(q.get('t') ?? 0));
+  window.film = film;
+}
+</script>
+</body>
+</html>

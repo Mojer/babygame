@@ -1,0 +1,5 @@
+out/
+fonts/
+gen/*/
+!gen/prompts/
+__pycache__/
