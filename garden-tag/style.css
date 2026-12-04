@@ -55,3 +55,9 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:12px;bo
 
 #game{isolation:isolate;background:#72814b}
 #game::before{content:"";position:absolute;z-index:-1;inset:0;background-image:url(assets/garden-extended.jpg);background-size:var(--scene-width) var(--scene-height);background-position:var(--scene-x) var(--scene-y);background-repeat:no-repeat}
+
+.rotate-tip{display:none}
+@media(orientation:portrait){
+  .rotate-tip{display:block;position:relative;text-align:center;background:#31523c;color:#fff7d6;padding:.65em 1em;font-weight:700}
+  #home,#lobby{min-height:calc(100svh - 3rem)}
+}
