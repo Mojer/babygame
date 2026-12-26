@@ -1,7 +1,9 @@
 import {
-  BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshLambertMaterial,
+  BufferAttribute, BufferGeometry, DataTexture, DataUtils, Group, HalfFloatType, LinearFilter, RedFormat, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshLambertMaterial,
   PlaneGeometry, Vector3, type Data3DTexture, type IUniform, type Texture,
 } from 'three'
+import { GRID, SHORE, groundAt, groundHeights } from '../land'
+import { DESERT } from '../level'
 import { LEAF, LEAF_GLSL, LEAF_SIZE, LEAF_TOP } from './foliage'
 import { leafMaterial } from './cornerlight'
 import { NOISE } from './paint'
@@ -22,9 +24,24 @@ const RINGS: Ring[] = INK
   ? [{ area: 44, count: 3600, height: [0.26, 0.60], leaf: 'grass', from: 16 }, { area: 150, count: 2600, height: [0.45, 0.85], leaf: 'meadow', from: 16 }]
   : [
     { area: 25, count: 12100, height: [0.17, 0.38], leaf: 'grass', from: 16 },
-    { area: 110, count: 14400, height: [0.30, 0.56], leaf: 'meadow', from: 16 },
-    { area: 460, count: 12100, height: [0.60, 1.00], leaf: 'meadow', from: 16 },
+    { area: 110, count: 14400, height: [0.30, 0.56], leaf: DESERT ? 'grass' : 'meadow', from: 16 },
+    { area: 460, count: 12100, height: [0.60, 1.00], leaf: DESERT ? 'grass' : 'meadow', from: 16 },
   ]
+
+/** Sand, greener toward the water. `lushAt` is how thickly things grow, `rise` how high the ground lies. */
+const SAND = /* glsl */`
+  uniform sampler2D duneMap;
+  float rise(vec2 p) { return texture2D(duneMap, ((p - vec2(${GRID.x}., ${GRID.z}.)) / ${GRID.cell}. + .5) / ${GRID.across + 1}.).r; }
+  float lushAt(vec2 p, float dry) { return smoothstep(40., 7., dry + (texture(noiseMap, vec3(p / 47., .6)).r - .5) * 46.); }
+  vec3 meadow(vec2 p) {
+    vec4 wide = texture(noiseMap, vec3(p / 420., .1)), patchy = texture(noiseMap, vec3(p / 47., .6));
+    vec3 c = mix(vec3(.430, .262, .130), vec3(.610, .420, .235), smoothstep(.25, .8, wide.r * .6 + patchy.r * .4));
+    c = mix(c, vec3(.400, .205, .100), smoothstep(.55, .85, wide.a * .7 + patchy.g * .3) * .42);
+    float dry = shoreAt(p);
+    vec3 turf = mix(vec3(.098, .142, .045), vec3(.215, .235, .080), smoothstep(.3, .7, patchy.a));
+    c = mix(c, turf, lushAt(p, dry) * .88);
+    return c * mix(.42, 1., smoothstep(-.4, 3.2, dry));
+  }`
 
 /** Grass colour and wind by world position, shared so the blades melt into the ground under them. */
 const FIELD = /* glsl */`
@@ -32,13 +49,13 @@ const FIELD = /* glsl */`
   float gustAt(vec2 p) {
     return texture(noiseMap, vec3(p.x / 190. + time * .012, p.y / 120. + time * .021, .35)).r;
   }
-  vec3 meadow(vec2 p) {
+  ${DESERT ? SHORE + SAND : `vec3 meadow(vec2 p) {
     vec4 wide = texture(noiseMap, vec3(p / 420., .1)), patchy = texture(noiseMap, vec3(p / 47., .6));
     vec3 c = mix(vec3(.104, .138, .066), vec3(.212, .214, .108), smoothstep(.25, .8, wide.r * .6 + patchy.r * .4));
     c = mix(c, vec3(.092, .124, .062), smoothstep(.50, .8, patchy.a) * .6);
     c = mix(c, vec3(.268, .212, .120), smoothstep(.62, .9, wide.a * .7 + patchy.g * .3) * .7);
     return c * (.86 + .5 * smoothstep(.45, .85, gustAt(p)));
-  }`
+  }`}`
 
 const TUFT = 'varying float vTip; varying vec3 vTone; varying float vLuck; varying vec2 vLeaf;'
 
@@ -54,6 +71,10 @@ const GROW = /* glsl */`
     // seen at a slant the far ones stand behind each other, so fewer and broader ones do
     float share = mix(1.1, ${INK ? '1.1' : '.36'}, smoothstep(from.y * .5 + area * .06, area * .52, seen)), crowd = fract(tuft.w * 13.7 + tuft.z * 3.1);
     size *= smoothstep(crowd - .10, crowd, share) * (1. + .35 * (1.1 - share));
+    ${DESERT ? `// thick by the water, elsewhere a dry tuft here and there
+    float dry = shoreAt(at), lush = lushAt(at, dry), straw = step(fract(tuft.w * 91.7 + tuft.z), .035 * smoothstep(.42, .60, texture(noiseMap, vec3(at / 61., .8)).r));
+    straw *= smoothstep(120., 70., seen);
+    size *= smoothstep(.0, .6, dry) * max((1. + .5 * smoothstep(20., 60., seen)) * smoothstep(fract(tuft.w * 37.1), fract(tuft.w * 37.1) + .1, lush) * (1. + .9 * smoothstep(5., .5, dry)), straw * .9);` : ''}
     if (size < .02) { gl_Position = vec4(2., 2., 2., 1.); return; }
     float patchy = texture(noiseMap, vec3(at / 47., .6)).r;
     size *= mix(tall.x, tall.y, tuft.w * tuft.w * .6 + patchy * .5) * mix(.60, 1.20, smoothstep(.30, .70, texture(noiseMap, vec3(at / 8.5, .3)).r));
@@ -68,6 +89,7 @@ const GROW = /* glsl */`
     p.y *= 1. - .55 * pressed;
     p.y -= .04 * size;
     p.xz += at;
+    ${DESERT ? 'p.y += rise(at);' : ''}
     vec4 mv = viewMatrix * vec4(p, 1.);
     gl_Position = projectionMatrix * mv;
     vTip = position.y; vLuck = tuft.w; vLeaf = uv;
@@ -78,6 +100,7 @@ const GROW = /* glsl */`
     float through = pow(max(dot(fromEye / vSeen, SUN_DIR), 0.), 4.);
     vLight = sunlight(p, UP, -mv.z) * (1. + ${INK ? '0.' : '1.5'} * through * smoothstep(.1, .9, vTip)) + skylight(UP);
     vTone = ${INK ? 'vec3(1.)' : 'meadow(at) * mix(vec3(.88, .98, .86), vec3(1.18, 1.05, .92), tuft.w) * (.30 + .92 * smoothstep(0., .9, vTip))'};
+    ${DESERT && !INK ? 'vTone = mix(vTone, vec3(.40, .31, .15) * (.5 + .6 * vTip), straw * (1. - lush)); vTone = mix(meadow(at), vTone, smoothstep(.0, .55, vTip));' : ''}
   }`
 
 const BLADE = `${TUFT}${LEAF_GLSL}
@@ -104,6 +127,20 @@ const MIST_GROUND = /* glsl */`
   diffuseColor.rgb = meadow(vGround) * (.34 + 1.05 * thatch) * (1. - .52 * under);
   vec2 lie = (fine.xy - .5) * near * 1.1 + (tufty.xy - .5) * mid * .9 + (broad.xy - .5) * .8;`
 
+/** Ripples the wind has drawn, over dunes that are really there. */
+const MIST_DUNES = /* glsl */`
+  float seen = length(vViewPosition);
+  vec4 fine = texture2D(mossMap, vGround / 1.7), broad = texture2D(mossMap, vGround / 53. + .4);
+  float dry = shoreAt(vGround), lush = lushAt(vGround, dry), bare = 1. - lush;
+  vec4 bend = texture(noiseMap, vec3(vGround / 31., .2)), sway = texture(noiseMap, vec3(vGround / 7., .5));
+  const vec2 WIND = vec2(.903, .430);
+  float along = dot(vGround, WIND), small = along * 13. + bend.r * 34. + sway.r * 7., large = along * 1.55 + bend.a * 17. + sway.a * 2.;
+  float near = smoothstep(48., 8., seen) * bare, mid = smoothstep(260., 40., seen) * bare;
+  float calm = smoothstep(.34, .62, bend.a);
+  diffuseColor.rgb = meadow(vGround) * (1. + (fine.a - .5) * .34 * smoothstep(30., 6., seen)) * (.90 + .24 * broad.a)
+    * (1. + near * calm * .16 * sin(small + 1.2) + mid * .07 * sin(large + 1.2));
+  vec2 lie = WIND * (cos(small) * .42 * near * calm + cos(large) * .17 * mid) + (fine.xy - .5) * .30 * smoothstep(20., 4., seen) - vDune.xz / vDune.y;`
+
 /** Mostly bare paper: a pale wash in long level strokes, and the shadow of the beast. */
 const INK_GROUND = /* glsl */`
   float seen = length(vViewPosition);
@@ -112,15 +149,18 @@ const INK_GROUND_PAINT = /* glsl */`
   float lit = dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3(.33));
   float shade = 1. - smoothstep(.35, .95, lit);
   vec4 wide = texture(noiseMap, vec3(vGround / 310., .1)), mid = texture(noiseMap, vec3(vGround / 61., .6));
+  ${DESERT ? 'float lush = lushAt(vGround, shoreAt(vGround));' : ''}
   float level = texture2D(brushMap, vGround * vec2(.011, .034)).a, stroke = texture2D(brushMap, vGround / vec2(17., 9.)).a;
   // a shadow is laid in with the side of a dry brush, so the sheet shows through in level streaks
   shade *= mix(1., mix(.12, .80, smoothstep(.38, .66, level * .65 + mid.a * .35)), smoothstep(5., 30., seen));
   float pool = smoothstep(.42, .80, wide.r * .55 + mid.r * .45), dry = smoothstep(.55, .85, level * .6 + wide.a * .4);
-  gl_FragColor = vec4(wash(PAPER, vec4(.05 * dry + .10 * pool * stroke + shade * .26, .10 * pool + .30 * pool * stroke + shade * .10, .10 * (1. - pool) * level, .05 * pool + shade * .34)
+  gl_FragColor = vec4(wash(PAPER, vec4(.05 * dry + .10 * pool * stroke + shade * .26, ${DESERT ? 'lush * (.35 + .5 * stroke) + shade * .06, .20 + .34 * pool * level + .10 * stroke' : '.10 * pool + .30 * pool * stroke + shade * .10, .10 * (1. - pool) * level'}, .05 * pool + shade * .34)
     * mix(.35, 1., smoothstep(420., 30., seen))), 1.);`
 
 export class Meadow {
   readonly group = new Group()
+  /** What stays where it is while the rest follows the viewer. */
+  readonly fixed = new Group()
   private readonly ground: Mesh
   private readonly time: IUniform<number> = { value: 0 }
   private readonly eye: IUniform<Vector3> = { value: new Vector3() }
@@ -128,14 +168,28 @@ export class Meadow {
   private readonly centres: { value: Vector3; ahead: number }[] = []
 
   constructor(noise: Data3DTexture, sheets: Sheets, leaves: Texture) {
-    const shared = {
+    const shared: Record<string, IUniform> = {
       noiseMap: { value: noise }, mossMap: { value: sheets.moss }, brushMap: { value: sheets.brush }, leafMap: { value: leaves },
       time: this.time, eye: this.eye, walker: this.walker,
     }
-    this.ground = new Mesh(new PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), groundMaterial(shared))
+    if (DESERT) shared.duneMap = { value: duneTexture() }
+    const material = groundMaterial(shared)
+    this.ground = new Mesh(new PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), material)
     this.ground.receiveShadow = true
     this.ground.renderOrder = 2
     this.group.add(this.ground)
+    if (DESERT) {
+      // the level sand beyond the dunes lies a little lower, so the two never fight
+      this.ground.geometry.translate(0, -0.3, 0)
+      const dunes = new Group()
+      for (const g of duneTiles()) {
+        const tile = new Mesh(g, material)
+        tile.receiveShadow = true
+        tile.renderOrder = 2
+        dunes.add(tile)
+      }
+      this.fixed.add(dunes)
+    }
     RINGS.forEach((ring, i) => {
       const centre = { value: new Vector3(), ahead: ring.area * 0.32 }, inner = i ? RINGS[i - 1].area * 0.44 : 1.3
       this.centres.push(centre)
@@ -154,12 +208,16 @@ export class Meadow {
     this.time.value += dt
     this.eye.value.copy(viewer)
     this.walker.value.copy(walker)
+    if (DESERT) {
+      this.eye.value.y -= groundAt(viewer.x, viewer.z)
+      this.walker.value.y -= groundAt(walker.x, walker.z)
+    }
     const flat = Math.hypot(ahead.x, ahead.z) || 1
     // most of every ring lies in front of the lens
     for (const c of this.centres) c.value.set(viewer.x + (ahead.x / flat) * c.ahead, 0, viewer.z + (ahead.z / flat) * c.ahead)
     this.ground.position.set(viewer.x, 0, viewer.z)
     // from high up the blades are too small to see
-    this.group.children.forEach((mesh, i) => (mesh.visible = i === 0 || viewer.y < RINGS[i - 1].from))
+    this.group.children.forEach((mesh, i) => (mesh.visible = i === 0 || this.eye.value.y < RINGS[i - 1].from))
   }
 }
 
@@ -170,11 +228,11 @@ const groundMaterial = (uniforms: Record<string, IUniform>): MeshLambertMaterial
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.)).xz;')
+      .replace('#include <common>', '#include <common>\nvarying vec2 vGround; varying vec3 vDune;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.)).xz; vDune = normal;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vGround; uniform sampler2D mossMap, brushMap; uniform vec3 eye;${NOISE}${FIELD}`)
-      .replace('#include <color_fragment>', INK ? INK_GROUND : MIST_GROUND)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vGround; varying vec3 vDune; uniform sampler2D mossMap, brushMap; uniform vec3 eye;${NOISE}${FIELD}`)
+      .replace('#include <color_fragment>', INK ? INK_GROUND : DESERT ? MIST_DUNES : MIST_GROUND)
     if (INK) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', INK_GROUND_PAINT)
     else {
       shader.fragmentShader = shader.fragmentShader
@@ -182,6 +240,37 @@ const groundMaterial = (uniforms: Record<string, IUniform>): MeshLambertMaterial
     }
   }
   return material
+}
+
+const duneTexture = (): DataTexture => {
+  const n = GRID.across + 1, texture = new DataTexture(Uint16Array.from(groundHeights(), (h) => DataUtils.toHalfFloat(h)), n, n, RedFormat, HalfFloatType)
+  texture.minFilter = texture.magFilter = LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
+/** The grid of the ground in squares small enough for those out of sight to be left out. */
+const duneTiles = (): BufferGeometry[] => {
+  const SIDE = 40, h = groundHeights(), n = GRID.across + 1, tiles: BufferGeometry[] = []
+  const high = (i: number, j: number): number => h[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))]
+  for (let z = 0; z < GRID.across; z += SIDE) for (let x = 0; x < GRID.across; x += SIDE) {
+    const position: number[] = [], normal: number[] = [], index: number[] = []
+    for (let j = 0; j <= SIDE; j++) for (let i = 0; i <= SIDE; i++) {
+      const a = x + i, b = z + j, out = new Vector3(high(a - 1, b) - high(a + 1, b), 2 * GRID.cell, high(a, b - 1) - high(a, b + 1)).normalize()
+      position.push(GRID.x + a * GRID.cell, high(a, b), GRID.z + b * GRID.cell)
+      normal.push(out.x, out.y, out.z)
+      if (i === SIDE || j === SIDE) continue
+      const c = j * (SIDE + 1) + i, d = c + SIDE + 1
+      // the same diagonal that groundAt stands on
+      index.push(c, d, c + 1, c + 1, d, d + 1)
+    }
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3))
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3))
+    g.setIndex(index)
+    tiles.push(g)
+  }
+  return tiles
 }
 
 const tufts = ({ area, count, leaf }: Ring): InstancedBufferGeometry => {

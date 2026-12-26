@@ -2,7 +2,7 @@
  * The way up, carved into the beast: ledges and ramps ("trails") joined by short
  * climbs or by riding a wind cave's updraft. All in bind-pose reference metres.
  */
-type P3 = [number, number, number]
+export type P3 = [number, number, number]
 type Field = (x: number, y: number, z: number) => number
 
 export type Link = 'climb' | 'wind'
@@ -18,45 +18,45 @@ export interface Trail {
   cave: boolean
   /** Just a place to rest: the way on leaves from the same end it arrives at. */
   pad: boolean
+  taper: number
+  /** The middle of the slender thing it winds around, if any, at the height of its last point. */
+  hub: [number, number] | null
+  arch: number
 }
 
 export const exitOf = (t: Trail): P3 => (t.pad ? t.points[0] : t.points.at(-1)!)
 
-
-interface Spec {
-  name: string
-  link: Link
-  axis: 'leg' | 'body'
-  /** Degrees around the axis (0 = forward, 90 = the beast's left) and height. */
-  from: [number, number]
-  to: [number, number]
-  width: number
-  cave?: boolean
-  pad?: boolean
+/** What a trail winds around: its middle at each height, how far out to look for the skin, and into how many pieces a trail is cut. */
+export interface Axis {
+  at: (y: number) => [number, number]
+  from: number
+  steps: number
+  /** Slender enough for the wind to blow around it instead of around the whole body. */
+  hub?: boolean
 }
 
-/** A climb must never end on the underside of the next shelf, so each one starts clear to the side. */
-const SPECS: Spec[] = [
-  { name: '腳踝', link: 'climb', axis: 'leg', from: [-6, 10], to: [38, 12], width: 3.4 },
-  { name: '前腿', link: 'climb', axis: 'leg', from: [76, 17.5], to: [96, 18.5], width: 3.4, pad: true },
-  { name: '前腿', link: 'climb', axis: 'leg', from: [42, 24], to: [20, 25], width: 3.4, pad: true },
-  { name: '前腿', link: 'climb', axis: 'leg', from: [77, 30.5], to: [97, 31.5], width: 3.4, pad: true },
-  { name: '前腿', link: 'climb', axis: 'leg', from: [42, 36.5], to: [20, 37.5], width: 3.4, pad: true },
-  { name: '肩部岩棚', link: 'climb', axis: 'leg', from: [78, 43], to: [106, 45], width: 5, cave: true },
-  { name: '側腹森林', link: 'wind', axis: 'body', from: [48, 69], to: [90, 77.5], width: 4 },
-  { name: '側腹森林', link: 'climb', axis: 'body', from: [101, 82], to: [130, 89.5], width: 3.6 },
-  { name: '側腹風穴', link: 'climb', axis: 'body', from: [137.5, 93.5], to: [154, 98], width: 4.4, cave: true },
-  { name: '背脊森林', link: 'wind', axis: 'body', from: [140, 124], to: [174, 130], width: 4.5 },
-  { name: '背脊森林', link: 'climb', axis: 'body', from: [179.5, 136], to: [225, 145], width: 4.5 },
-  { name: '背脊風穴', link: 'climb', axis: 'body', from: [244, 150], to: [262, 151], width: 4.4, cave: true },
-  { name: '山峰裸岩', link: 'wind', axis: 'body', from: [262, 175], to: [292, 176], width: 3.6 },
-  { name: '山峰裸岩', link: 'climb', axis: 'body', from: [322, 182], to: [345, 184.5], width: 3.4 },
-  { name: '山峰裸岩', link: 'climb', axis: 'body', from: [383, 190.5], to: [400, 193], width: 3.2 },
-]
+export interface Spec {
+  name: string
+  link: Link
+  width: number
+  /** Around an axis: degrees (0 = forward, 90 = the beast's left) and height, from one end to the other. */
+  axis?: string
+  from?: [number, number]
+  to?: [number, number]
+  /** Or over the back: x and z of every point. */
+  over?: [number, number][]
+  cave?: boolean
+  pad?: boolean
+  /** How quickly the underside runs back into the body; the usual is TAPER. */
+  taper?: number
+  /** How far its middle stands out from the skin; the usual ledge is cut in a little. */
+  out?: number
+  /** How far out the wind from its cave swings on the way up. */
+  arch?: number
+}
 
-export const SUMMIT: P3 = [0, 200, -8]
-/** Where the walk across the plains should end: the toes of the front left foot. */
-export const FIRST_HOLD: P3 = [38, 3, 90]
+/** A climb must never end on the underside of the next shelf, so each one has to start clear to the side. */
+export interface Way { specs: readonly Spec[]; axes: Record<string, Axis>; summit: P3; firstHold: P3 }
 
 /** Shelf undersides taper back into the body this much per metre down. */
 const TAPER = 0.22
@@ -65,34 +65,41 @@ const CLIMB_CORRIDOR = 5.5
 /** Boxes around the shelves reach this far, which is the largest fade `near` can be asked for. */
 const MARGIN = 16
 
-interface Segment { a: P3; b: P3; width: number }
+interface Segment { a: P3; b: P3; width: number; taper: number }
 interface Bounded { lo: P3; hi: P3; segments: Segment[] }
 
 export class Route {
   readonly trails: Trail[]
+  readonly summit: P3
+  readonly firstHold: P3
   private readonly shelves: Bounded[]
   private readonly climbs: Segment[]
 
-  constructor(base: Field, legAxis: (y: number) => [number, number]) {
-    this.trails = SPECS.map((spec) => ({
-      name: spec.name, link: spec.link, width: spec.width, cave: !!spec.cave, pad: !!spec.pad, points: trace(spec, base, legAxis),
+  constructor(base: Field, { specs, axes, summit, firstHold }: Way) {
+    this.summit = summit
+    this.firstHold = firstHold
+    this.trails = specs.map((spec) => ({
+      name: spec.name, link: spec.link, width: spec.width, cave: !!spec.cave, pad: !!spec.pad, taper: spec.taper ?? TAPER,
+      points: spec.over ? drape(spec.over, base) : trace(spec, base, axes[spec.axis!]),
+      arch: spec.arch ?? 15,
+      hub: spec.axis && axes[spec.axis].hub ? axes[spec.axis].at(spec.to![1]) : null,
     }))
     this.shelves = this.trails.map((t) => {
-      const segments = t.points.slice(1).map((b, i) => ({ a: t.points[i], b, width: t.width }))
+      const segments = t.points.slice(1).map((b, i) => ({ a: t.points[i], b, width: t.width, taper: t.taper }))
       const lo: P3 = [Infinity, Infinity, Infinity], hi: P3 = [-Infinity, -Infinity, -Infinity]
       for (const p of t.points) for (let i = 0; i < 3; i++) {
-        lo[i] = Math.min(lo[i], p[i] - (i === 1 ? t.width / TAPER : t.width) - MARGIN)
+        lo[i] = Math.min(lo[i], p[i] - (i === 1 ? t.width / t.taper : t.width) - MARGIN)
         hi[i] = Math.max(hi[i], p[i] + t.width + MARGIN)
       }
       return { lo, hi, segments }
     })
     this.climbs = []
-    let from = FIRST_HOLD
+    let from = firstHold
     for (const t of this.trails) {
-      if (t.link === 'climb') this.climbs.push({ a: from, b: t.points[0], width: CLIMB_CORRIDOR })
+      if (t.link === 'climb') this.climbs.push({ a: from, b: t.points[0], width: CLIMB_CORRIDOR, taper: TAPER })
       from = exitOf(t)
     }
-    this.climbs.push({ a: from, b: SUMMIT, width: CLIMB_CORRIDOR })
+    this.climbs.push({ a: from, b: summit, width: CLIMB_CORRIDOR, taper: TAPER })
   }
 
   /** Adds the shelves to a rough body distance, then clears headroom above every one of them. */
@@ -104,7 +111,7 @@ export class Route {
       for (const s of segments) {
         const { away, top } = across(s, x, z)
         const over = y - top
-        shelf = Math.min(shelf, Math.max((away - s.width + Math.max(0, -over) * TAPER) * 0.93, over))
+        shelf = Math.min(shelf, Math.max((away - s.width + Math.max(0, -over) * s.taper) * 0.93, over))
         clear = Math.min(clear, Math.max(away - s.width, -over, over - HEADROOM))
       }
       solid = smin(solid, shelf, 1.2)
@@ -138,19 +145,27 @@ export class Route {
 }
 
 /** Walks the arc from → to, finding the body surface in each direction. */
-const trace = (spec: Spec, base: Field, legAxis: (y: number) => [number, number]): P3[] => {
+const trace = (spec: Spec, base: Field, axis: Axis): P3[] => {
+  const from = spec.from!, to = spec.to!
+  const out = spec.out ?? -0.4
   const at = (u: number): P3 => {
-    const angle = ((spec.from[0] + (spec.to[0] - spec.from[0]) * u) * Math.PI) / 180
-    const y = spec.from[1] + (spec.to[1] - spec.from[1]) * u
-    const [cx, cz] = spec.axis === 'leg' ? legAxis(y) : [0, -8]
+    const angle = ((from[0] + (to[0] - from[0]) * u) * Math.PI) / 180
+    const y = from[1] + (to[1] - from[1]) * u
+    const [cx, cz] = axis.at(y)
     const dx = Math.sin(angle), dz = Math.cos(angle)
-    let r = spec.axis === 'leg' ? 30 : 150
+    let r = axis.from
     while (r > 0 && base(cx + dx * r, y, cz + dz * r) > 0) r -= 0.25
-    return [cx + dx * (r - 0.4), y, cz + dz * (r - 0.4)]
+    return [cx + dx * (r + out), y, cz + dz * (r + out)]
   }
-  const steps = spec.axis === 'leg' ? 4 : 12
-  return Array.from({ length: steps + 1 }, (_, i) => at(i / steps))
+  return Array.from({ length: axis.steps + 1 }, (_, i) => at(i / axis.steps))
 }
+
+/** Lays a path over the body from above. */
+export const drape = (over: readonly [number, number][], base: Field): P3[] => over.map(([x, z]) => {
+  let y = 210
+  while (y > 0 && base(x, y, z) > 0) y -= 0.25
+  return [x, y, z]
+})
 
 const across = (s: Segment, x: number, z: number): { away: number; top: number } => {
   const bx = s.b[0] - s.a[0], bz = s.b[2] - s.a[2]

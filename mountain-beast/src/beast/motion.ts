@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3, Euler } from 'three'
-import { BONES, BONE_COUNT, JOINTS, LEGS, REF_HEIGHT, boneIndex, legJoints, type BoneName, type Leg } from './field'
+import { BONES, BONE_COUNT, GAIT, JOINTS, LEGS, REF_HEIGHT, boneIndex, legJoints, type BoneName, type Leg } from './field'
 
 export const G = 9.8
 
@@ -26,7 +26,6 @@ const CYCLE = 12
 const FOOT_LIFT = 6
 const CROUCH = 2.6
 const STEP_OFFSET: Record<Leg['id'], number> = { BL: 0, FL: 0.25, BR: 0.5, FR: 0.75 }
-const PIVOT_TO_SUMMIT = REF_HEIGHT - JOINTS.spine[1]
 /** How far each part trails the hips (fraction of a shake), so it travels along the spine. */
 const SHAKE_LAG = { hips: 0, spine: 0.07, chest: 0.14, neck: 0.18, head: 0.22 }
 
@@ -92,7 +91,7 @@ export class BeastMotion {
 
   /** Seconds one part of the body takes to shake. */
   get shakeSeconds(): number {
-    const arc = PIVOT_TO_SUMMIT * this.scale * Math.sin(rad(this.tuning.shakeDeg))
+    const arc = GAIT.arm * this.scale * Math.sin(rad(this.tuning.shakeDeg))
     return Math.sqrt((arc / WAVE_PEAK) * WAVE_CURVATURE / (this.tuning.shakeLoad * G))
   }
 
@@ -160,8 +159,11 @@ export class BeastMotion {
     )
     this.attach('hips', 'spine', 0, rad(1.6) * Math.sin(w) + yaw('hips') - yaw('spine'), rad(0.8) * Math.sin(w - 0.6) + roll('hips') - roll('spine'))
     this.attach('chest', 'spine', rad(0.5) * breath, rad(-1.6) * Math.sin(w) + yaw('chest') - yaw('spine'), rad(0.8) * Math.sin(w + 0.9) + roll('chest') - roll('spine'))
-    this.attach('neck', 'chest', rad(2) * Math.sin(2 * w + 0.5) + rad(1) * breath - rad(20) * this.lift, rad(3) * Math.sin(w + 1.2), 1.5 * (roll('neck') - roll('chest')))
-    this.attach('head', 'neck', rad(2.5) * Math.sin(2 * w) - rad(14) * this.lift, rad(4) * Math.sin(w + 1.8), 2 * shake.head * twist * this.shakeSwing(SHAKE_LAG.head))
+    const { neck, head } = GAIT
+    this.attach('neck', 'chest', rad(neck.pitch) * Math.sin(2 * w + 0.5) + rad(1) * breath - rad(neck.lift) * this.lift, rad(neck.yaw) * Math.sin(w + 1.2), neck.roll * (roll('neck') - roll('chest')))
+    this.attach('head', 'neck', rad(head.pitch) * Math.sin(2 * w) - rad(head.lift) * this.lift, rad(head.yaw) * Math.sin(w + 1.8), head.roll * shake.head * twist * this.shakeSwing(SHAKE_LAG.head))
+    const now = { walk: w, time: this.time / Math.sqrt(k), breath, shake: (lag: number) => twist * this.shakeSwing(lag) }
+    for (const { bone, parent, swing } of GAIT.loose) this.attach(bone, parent, ...swing(now))
 
     for (const leg of LEGS) this.poseLeg(leg)
 

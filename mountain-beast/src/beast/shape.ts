@@ -1,3 +1,5 @@
+import { DESERT } from '../level'
+
 /**
  * The finished beast as the game loads it: sculpted and measured ahead of time by
  * tools/bake.mjs, because growing it from the field takes far too long on a phone.
@@ -10,19 +12,24 @@ export interface Shape {
   skinWeight: Float32Array
   /** 1 where the skin can be held, 0 on bare rock. */
   grip: Float32Array
+  /** 0 forest … 255 open grass. Only baked for beasts that have both. */
+  lawn: Uint8Array
+  /** 0..255 likewise: horn, claw and hide. */
+  bare: Uint8Array
   /** 0..1, how much sky each vertex sees. */
   open: Float32Array
   /** vertex, height, turn, kind for each tree. */
   trees: Float32Array
 }
 
-export const FIR = 0, PINE = 1, BUSH = 2, SNAG = 3
-export type TreeKind = typeof FIR | typeof PINE | typeof BUSH | typeof SNAG
+export const FIR = 0, PINE = 1, BUSH = 2, SNAG = 3, PALM = 4
+export type TreeKind = typeof FIR | typeof PINE | typeof BUSH | typeof SNAG | typeof PALM
 
-const PARTS = [
+const PARTS: Schema = [
   ['position', Float32Array], ['index', Uint32Array], ['skinWeight', Float32Array], ['grip', Float32Array],
   ['open', Float32Array], ['trees', Float32Array], ['skinIndex', Uint8Array],
-] as const
+  ...(DESERT ? [['lawn', Uint8Array], ['bare', Uint8Array]] as const : []),
+]
 
 type Kind = Float32ArrayConstructor | Uint32ArrayConstructor | Uint8ArrayConstructor
 /** Names and types of the arrays in a baked file, four-byte ones first so that all stay aligned. */

@@ -1,5 +1,5 @@
 /**
- * Runs the game in headless Chrome (needs the dev server on 5260, or SITE=address). STYLE=ink for the ink look.
+ * Runs the game in headless Chrome (needs the dev server on 5260, or SITE=address). STYLE=ink for the ink look, LEVEL=2 for the desert.
  *   node tools/headless.mjs bench [height]   frame rate + GPU anchor error
  *   node tools/headless.mjs keys             real key presses through the input code
  *   node tools/headless.mjs shots [height] [name…]   key scenes into tools/out/
@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const [command = 'bench', height = '200'] = process.argv.slice(2)
+const DESERT = process.env.LEVEL === '2'
 const WIDTH = 1440, HEIGHT = 900
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -47,7 +48,7 @@ const js = async (expression) => {
 
 await send('Runtime.enable')
 await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 2, mobile: false })
-await send('Page.navigate', { url: `${process.env.SITE ?? 'http://127.0.0.1:5260'}/?h=${height}&style=${process.env.STYLE ?? 'mist'}` })
+await send('Page.navigate', { url: `${process.env.SITE ?? 'http://127.0.0.1:5260'}/?h=${height}&style=${process.env.STYLE ?? 'mist'}&level=${process.env.LEVEL ?? '1'}` })
 for (let i = 0; i < 100 && !(await js('!!window.game')); i++) await pause(200)
 
 if (command === 'bench') {
@@ -60,7 +61,7 @@ if (command === 'bench') {
   console.log('plains', await js('await cadence(120)'))
   await js(`game.autopilot = 'summit'; game.goToCave(game.sim.caves.list[0]); 0`)
   console.log('climbing', await js('await cadence(150)'))
-  await js(`game.goTo(8, 175, -70); 0`)
+  await js(DESERT ? `game.goTo(6, 145, -24); 0` : `game.goTo(8, 175, -70); 0`)
   console.log('forest', await js('await cadence(150)'))
   await js(`game.sim.caves.list.forEach((c) => (c.awake = c.gust.open = true)); game.goToCave(game.sim.caves.list[2]); 0`)
   console.log('wind', await js('await cadence(120)'))
@@ -91,7 +92,17 @@ if (command === 'bench') {
     // plays by itself until the test passes, then holds still for the picture
     window.play = (until, limit = 400) => { game.paused = true; for (let i = 0; i < limit * 60 && !until(sim.player, sim); i++) game.autoplay(1/60)
       return run(1/60) }; 0`)
-  const scenes = {
+  const desert = {
+    plains: `game.goToPlains(); run(1.2, { y: 1 })`,
+    oasis: `game.goToPlains(); sim.player.place(sim.player.position.clone().set(222, 2, 392)); rig.yaw = -2.5; rig.pitch = .1; rig.snap(); run(1.5, { y: 1 })`,
+    leg: `sim.player.place(sim.bodyPoint(70, 0, -20).setY(0)); play((p) => p.climbing && p.position.y > 28)`,
+    flank: `play((p) => p.mode === 'beast' && p.position.y > 86); run(.1)`,
+    hut: `play((p) => p.mode === 'beast' && !p.climbing && p.position.distanceTo(sim.bodyPoint(0, 134, -26)) < 6.5); run(.5); for (let i = 0; i < 90; i++) game.show(1/60); rig.yaw = 2.6; run(1)`,
+    horn: `play((p) => p.climbing && p.position.y > 158)`,
+    seal: `play((p, s) => s.seal > .3)`,
+    ending: `play((p, s) => s.finished); rig.zoom = 6; rig.pitch = -.25; run(8)`,
+  }
+  const scenes = DESERT ? desert : {
     plains: `game.goToPlains(); run(1.2, { y: 1 })`,
     leg: `sim.player.place(sim.bodyPoint(120, 0, 200).setY(0)); play((p) => p.climbing && p.position.y > 21)`,
     ledge: `play((p) => !p.climbing && p.position.y > 23.5); run(3)`,
@@ -110,7 +121,7 @@ if (command === 'bench') {
     if (only.length && !only.includes(name)) continue
     console.log(name, await js(code))
     const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 })
-    writeFileSync(join(out, `${name}.jpg`), Buffer.from(data, 'base64'))
+    writeFileSync(join(out, `${DESERT ? 'desert-' : ''}${name}.jpg`), Buffer.from(data, 'base64'))
   }
 }
 if (problems.length) console.log('PROBLEMS', problems)

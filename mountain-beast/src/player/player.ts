@@ -73,6 +73,8 @@ export class Player {
   shaking = false
   wind: ((p: Vector3) => Vector3 | null) | null = null
   forest: { pushOut(anchor: Anchor): void } | null = null
+  /** Uneven ground, and what stands on it. Without it the plains are level and empty. */
+  land: { groundAt(x: number, z: number): number; keepClear(p: Vector3): void } | null = null
 
   private readonly before = new Vector3()
   private fresh = true
@@ -184,7 +186,9 @@ export class Player {
     const wish = this.wish(c)
     const target = wish.clone().multiplyScalar(RUN_SPEED * this.speedScale)
     this.velocity.lerp(target.setY(0), damp(12, dt))
-    this.position.addScaledVector(this.velocity, dt).setY(0)
+    this.position.addScaledVector(this.velocity, dt)
+    this.land?.keepClear(this.position)
+    this.position.y = this.floor()
     this.turn(this.velocity, dt)
     this.normal.lerp(UP, damp(12, dt)).normalize()
     this.surfaceAcceleration.multiplyScalar(1 - damp(6, dt))
@@ -202,7 +206,7 @@ export class Player {
     } else if (near.distance < 0.3 || (near.distance < 0.6 && wish.dot(near.normal) < -0.25)) {
       if (this.cannotHold(near.anchor, near.normal.y)) this.bounce(near)
       else this.grab(near)
-      this.position.y = Math.max(0, this.position.y)
+      this.position.y = Math.max(this.floor(), this.position.y)
     }
   }
 
@@ -233,8 +237,9 @@ export class Player {
       else this.grab(near)
       if (this.mode !== 'air') return
     }
-    if (this.position.y <= 0) {
-      this.position.y = 0
+    const floor = this.floor()
+    if (this.position.y <= floor) {
+      this.position.y = floor
       this.velocity.y = 0
       this.mode = 'ground'
     }
@@ -395,6 +400,10 @@ export class Player {
     this.climbing = false
     this.bracing = false
     this.slide.set(0, 0, 0)
+  }
+
+  private floor(): number {
+    return this.land?.groundAt(this.position.x, this.position.z) ?? 0
   }
 
   private chest(): Vector3 {

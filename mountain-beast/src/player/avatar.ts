@@ -83,7 +83,7 @@ export class Avatar {
     this.cape.step(dt, {
       chest: this.chest, pelvis: this.pelvis, up: this.up, right: this.right, back: this.forward.clone().negate(), wind,
       spread: p.gliding ? 1 : 0,
-      floor: p.mode === 'beast' ? { point: p.position, normal: p.normal } : { point: v3().set(p.position.x, 0, p.position.z), normal: UP },
+      floor: p.mode === 'beast' ? { point: p.position, normal: p.normal } : { point: v3().set(p.position.x, p.land?.groundAt(p.position.x, p.position.z) ?? 0, p.position.z), normal: UP },
     })
   }
 

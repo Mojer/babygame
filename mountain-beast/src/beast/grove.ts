@@ -1,8 +1,9 @@
-import { Group, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3, type Data3DTexture, type IUniform, type Texture } from 'three'
+import { Group, Matrix4, Mesh, Skeleton, SkinnedMesh, Sphere, Vector3, type Data3DTexture, type IUniform, type Texture } from 'three'
+import { DESERT } from '../level'
 import { LEAF, LEAF_GLSL, LEAF_SIZE } from '../look/foliage'
 import { INK } from '../look/style'
 import { emptyRoots, growing, growingShadow, rootedGeometry } from './rooted'
-import { BUSH, FIR, PINE, SNAG, type TreeKind } from './shape'
+import { BUSH, FIR, PALM, PINE, SNAG, type TreeKind } from './shape'
 import type { BeastSurface } from './surface'
 import type { Forest, Tree } from './trees'
 
@@ -30,7 +31,7 @@ const GROW = /* glsl */`
 const TELL = INK ? 'vWorldY = transformed.y;' : /* glsl */`
   vLight *= length(normal);
   vGlow = glowThrough(n, fromEye / vSeen);
-  vNeedle = mix(vec3(.105, .148, .062), vec3(.190, .185, .072), vOwn * vOwn);`
+  vNeedle = mix(${DESERT ? 'vec3(.110, .190, .060), vec3(.245, .270, .085)' : 'vec3(.105, .148, .062), vec3(.190, .185, .072)'}, vOwn * vOwn);`
 
 const PAINT = `${LEAF_GLSL}
   void main() {
@@ -56,6 +57,25 @@ const PAINT = `${LEAF_GLSL}
     gl_FragColor = vec4(hazed(toDisplay(c * vLight + GLOW * vGlow * (wood ? .02 : .34 * l.x))), l.z);`}
   }`
 
+const MODELS: Record<TreeKind, () => Model> = { [FIR]: () => fir(), [PINE]: () => pine(), [BUSH]: () => bush(), [SNAG]: () => snag(), [PALM]: () => palm() }
+
+/** Trees with their feet on the ground instead of on the beast. */
+export const standingTrees = (kind: TreeKind, trees: { at: Vector3; height: number; turn: number; lean: number }[], noise: Data3DTexture, leaves: Texture, time: IUniform<number>): Mesh => {
+  const uniforms = { time, leafMap: { value: leaves }, noiseMap: { value: noise } }, roots = emptyRoots(trees.length)
+  trees.forEach((t, i) => {
+    t.at.toArray(roots.at, i * 3)
+    roots.out.set([Math.cos(t.turn), 1, Math.sin(t.turn)], i * 3)
+    roots.own.set([t.height, t.turn, (t.turn * 7.13) % 1, t.lean], i * 4)
+  })
+  const mesh = new Mesh(rootedGeometry(MODELS[kind](), roots), growing(DECLARE, '', GROW, uniforms, TELL, PAINT, true))
+  const centre = trees.reduce((sum, t) => sum.add(t.at), new Vector3()).divideScalar(trees.length)
+  mesh.geometry.boundingSphere = new Sphere(centre, Math.max(...trees.map((t) => t.at.distanceTo(centre) + t.height * 1.4)))
+  mesh.customDepthMaterial = growingShadow(DECLARE, GROW, uniforms, LEAF_GLSL, 'if (vLeaf.x >= 0. && leaf(vLeaf).z < .5) discard;')
+  mesh.castShadow = mesh.receiveShadow = true
+  mesh.renderOrder = 1
+  return mesh
+}
+
 export class Grove {
   readonly group = new Group()
   private readonly time: IUniform<number> = { value: 0 }
@@ -66,7 +86,7 @@ export class Grove {
     const material = growing(DECLARE, '', GROW, uniforms, TELL, PAINT)
     const shadow = growingShadow(DECLARE, GROW, uniforms, LEAF_GLSL, 'if (vLeaf.x >= 0. && leaf(vLeaf).z < .5) discard;')
 
-    const models: Record<TreeKind, Model> = { [FIR]: fir(), [PINE]: pine(), [BUSH]: bush(), [SNAG]: snag() }
+    const models = new Map([...new Set(forest.trees.map((t) => t.kind))].map((kind) => [kind, MODELS[kind]()]))
     const clumps = new Map<string, Tree[]>()
     for (const tree of forest.trees) {
       const key = [tree.kind, ...tree.at.toArray().map((v) => Math.floor(v / CLUMP))].join()
@@ -82,7 +102,7 @@ export class Grove {
         roots.bone.set(skin.index, i * 4)
         roots.weight.set(skin.weight, i * 4)
       })
-      const mesh = new SkinnedMesh(rootedGeometry(models[trees[0].kind], roots), material)
+      const mesh = new SkinnedMesh(rootedGeometry(models.get(trees[0].kind)!, roots), material)
       mesh.bind(skeleton, new Matrix4())
       mesh.boundingSphere = new Sphere()
       mesh.customDepthMaterial = shadow
@@ -180,6 +200,32 @@ const pine = (): Model => {
     pad(m, x, y - 0.012, z, r, 0.055, LEAF.pad, 0.05 * Math.cos(i * 2))
     pad(m, x + 0.01, y + 0.030, z - 0.012, r * 0.72, 0.050, LEAF.pad)
   })
+  return m
+}
+
+/** A slender ringed stem that bends toward the light, under one crown of arching fronds. */
+const palm = (): Model => {
+  const m = model()
+  const at = (t: number): number[] => [0.10 * t * t, t * 0.80, 0.03 * Math.sin(t * 3)]
+  stem(m, Array.from({ length: 6 }, (_, i) => [...at(i / 5), 0.030 - 0.012 * (i / 5) ** 0.6 + (i ? 0 : 0.012)]), 7)
+  const top = at(1), fronds = 17, steps = 5
+  for (let k = 0; k < fronds; k++) {
+    const first = m.position.length / 3, a = k * 2.39996, young = 1 - k / fronds, long = 0.36 + 0.10 * luck(k), rise = -0.30 + 1.55 * young
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, r = long * t * (1 - 0.16 * t), y = top[1] + long * (rise * t - (0.75 + 0.35 * young) * t * t)
+      const wide = 0.085 * Math.min(1, 0.12 + t * 3.2)
+      for (const side of [-1, 1]) {
+        m.position.push(top[0] + Math.cos(a) * r - Math.sin(a) * wide * side, y - 0.018 * (1 - t), top[2] + Math.sin(a) * r + Math.cos(a) * wide * side)
+        const light = 0.55 + 0.55 * t + 0.15 * young
+        m.normal.push((Math.cos(a) * 0.45 * t - Math.sin(a) * 0.35 * side) * light, 0.85 * light, (Math.sin(a) * 0.45 * t + Math.cos(a) * 0.35 * side) * light)
+        m.uv.push(LEAF.frond[0] + LEAF_SIZE[0] * (0.01 + 0.49 * (side + 1)), LEAF.frond[1] + LEAF_SIZE[1] * (0.01 + 0.92 * t))
+        if (i && side > 0) {
+          const d = first + i * 2 + 1
+          m.index.push(d - 3, d - 2, d - 1, d - 1, d - 2, d)
+        }
+      }
+    }
+  }
   return m
 }
 

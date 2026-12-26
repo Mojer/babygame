@@ -4,7 +4,9 @@ import { Sound } from './audio'
 import type { Anchor } from './beast/surface'
 import { useShape } from './beast/shape'
 import { BeastView } from './beast/view'
-import shapeUrl from './art/beast.bin?url'
+import elkUrl from './art/beast.bin?url'
+import hornedUrl from './art/horned.bin?url'
+import { DESERT, TEXT } from './level'
 import { CameraRig } from './camera'
 import { Input } from './input'
 import { GustView } from './gusts'
@@ -15,6 +17,7 @@ import { RouteBot, WanderBot } from './player/bot'
 import type { Controls } from './player/player'
 import { Sim } from './sim'
 import { Hud } from './ui/hud'
+import { pickLevel, wasAsked } from './ui/levels'
 import { buildPanel } from './ui/panel'
 import { verifyOnGpu } from './verify'
 import type { Cave } from './wind'
@@ -45,7 +48,7 @@ export class Game {
   private readonly post = new Post(this.renderer, this.noise)
   private readonly pace = new Pace()
   private readonly input: Input
-  private readonly hud = new Hud(() => this.restart())
+  private readonly hud = new Hud(() => this.restart(), () => void this.chooseLevel())
   private readonly gusts: GustView
   private readonly sound: Sound
   private readonly shadow = blobShadow()
@@ -93,6 +96,13 @@ export class Game {
     this.goToPlains()
   }
 
+  private async chooseLevel(): Promise<void> {
+    if (this.paused) return
+    this.paused = true
+    await pickLevel(true)
+    this.paused = false
+  }
+
   goToPlains(): void {
     const k = this.sim.motion.scale
     this.sim.player.place(this.sim.bodyPoint(260 / k, 0, 560 / k).setY(0))
@@ -133,7 +143,7 @@ export class Game {
 
   render(dt = 0): void {
     const p = this.sim.player
-    this.view.sync(dt, this.nearestSkin())
+    this.view.sync(dt, this.nearestSkin(), p.position)
     this.traveller.draw()
     this.shadow.visible = p.mode !== 'air' && !p.climbing
     this.shadow.position.copy(p.position).addScaledVector(p.normal, 0.03)
@@ -197,11 +207,15 @@ export class Game {
   }
 }
 
+document.title = TEXT.title
+document.getElementById('loading')!.textContent = TEXT.loading
+
 declare global {
   interface Window { game: Game }
 }
 const load = (url: string): Promise<ArrayBuffer> => fetch(url).then((r) => r.arrayBuffer())
-const [sheets, traveller, beast] = await Promise.all([loadSheets(), load(travellerUrl), load(shapeUrl)])
+const chosen = wasAsked() ? null : pickLevel(false)
+const [sheets, traveller, beast] = await Promise.all([loadSheets(), load(travellerUrl), load(DESERT ? hornedUrl : elkUrl), chosen])
 useShape(beast)
 window.game = new Game(sheets, traveller)
 document.getElementById('loading')?.remove()

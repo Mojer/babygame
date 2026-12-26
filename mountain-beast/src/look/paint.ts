@@ -1,8 +1,12 @@
 import { ShaderChunk, Vector3 } from 'three'
+import { DESERT } from '../level'
 import { INK } from './style'
 
-/** Low afternoon sun just behind the beast as it is first met. tools/art/sky.mjs lights the clouds from the same side. */
-export const SUN = new Vector3(-0.24, 0.40, -0.89).normalize()
+/**
+ * Low afternoon sun just behind the beast as it is first met. tools/art/sky.mjs lights the clouds from the same side.
+ * In the desert it stands to one side, so that the patches of the beast's coat can be told apart.
+ */
+export const SUN = (DESERT ? new Vector3(0.78, 0.56, -0.26) : new Vector3(-0.24, 0.40, -0.89)).normalize()
 
 const glsl = (v: Vector3) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`
 
@@ -29,8 +33,8 @@ const MIST = /* glsl */`
     float up = max(d.y, 0.);
     float toSun = dot(normalize(d.xz + 1e-5), normalize(SUN_DIR.xz)) * .5 + .5;
     float s = max(dot(d, SUN_DIR), 0.);
-    vec3 low = mix(vec3(.600, .650, .640), vec3(.880, .846, .742), toSun * toSun);
-    vec3 high = mix(vec3(.340, .435, .470), vec3(.500, .578, .580), toSun);
+    vec3 low = mix(${DESERT ? 'vec3(.800, .735, .640), vec3(.950, .850, .680)' : 'vec3(.600, .650, .640), vec3(.880, .846, .742)'}, toSun * toSun);
+    vec3 high = mix(${DESERT ? 'vec3(.205, .430, .640), vec3(.400, .600, .720)' : 'vec3(.340, .435, .470), vec3(.500, .578, .580)'}, toSun);
     vec3 c = mix(low, high, 1. - exp(-up * 2.4));
     c += vec3(1., .84, .60) * (pow(s, 5.) * .10 + pow(s, 26.) * .12);
     return c * (1. - .14 * smoothstep(0., -.5, d.y));
@@ -58,11 +62,11 @@ const PAPER_AND_INK = /* glsl */`
 /** Thin everywhere, thick near the ground: feet sink into mist while the back stays readable. */
 export const FOG = /* glsl */`
   float fogDepth(vec3 offset, float eye) {
-    const float FALL = ${INK ? '30.' : '26.'};
+    const float FALL = ${INK ? '30.' : DESERT ? '34.' : '26.'};
     float far = length(offset), rise = offset.y;
     float a = exp(-max(eye, 0.) / FALL), b = exp(-max(eye + rise, 0.) / FALL);
     float mist = abs(rise) < .5 ? a : FALL * (a - b) / rise;
-    return far * (${INK ? '.00052 + .00200' : '.00046 + .00110'} * max(mist, 0.));
+    return far * (${INK ? '.00052 + .00200' : DESERT ? '.00026 + .00060' : '.00046 + .00110'} * max(mist, 0.));
   }`
 
 ShaderChunk.common += `

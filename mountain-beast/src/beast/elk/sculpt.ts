@@ -2,7 +2,7 @@
  * The elk: everything about the beast's shape that the route does not depend on.
  * Bind pose, reference metres, mirrored in x unless noted. Only the bake runs this.
  */
-import { capsule, ellipsoid, hash, noise3, smin, smoothstep, type Vec3 } from './sdf'
+import { capsule, ellipsoid, hash, noise3, smin, smoothstep, type Vec3 } from '../sdf'
 
 type Limb = readonly [Vec3, Vec3, number, number]
 

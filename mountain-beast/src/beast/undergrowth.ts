@@ -1,11 +1,11 @@
 import { Group, Matrix4, SkinnedMesh, Vector3, type Data3DTexture, type IUniform, type InstancedBufferAttribute, type InstancedBufferGeometry, type Skeleton, type Texture } from 'three'
+import { DESERT } from '../level'
 import { LEAF, LEAF_GLSL, LEAF_SIZE, LEAF_TOP } from '../look/foliage'
 import { NOISE } from '../look/paint'
 import { INK } from '../look/style'
-import { smoothstep } from './field'
+import { maneAt, smoothstep } from './field'
 import { MOSS_TINT } from './hide'
 import { emptyRoots, growing, rootedGeometry, type Roots } from './rooted'
-import { maneAt } from './sculpt'
 import type { Anchor, BeastSurface } from './surface'
 
 interface Layer {
@@ -94,7 +94,7 @@ const TELL = INK ? /* glsl */`
   // locks hanging in front of the lens give way sooner than grass standing below it
   vHang = 1.3 * wall;
   float coarse = step(reach, 0.);
-  vec3 tint = mossTint(wide, mid);
+  vec3 tint = mossTint(wide, mid, own.w);
   tint = mix(tint, tint * vec3(1.35, 1.10, .78), smoothstep(.55, 1., luck) * mix(.6, .22, coarse));
   // on a wall every lock lies in the shade of the one above, swells into the light and turns away at its tip
   float hang = mix(.40, 1.18, smoothstep(0., .62, upward)) - .16 * smoothstep(.66, 1., upward);
@@ -222,7 +222,7 @@ export class Undergrowth {
       let b1 = rnd(), b2 = rnd()
       if (b1 + b2 > 1) [b1, b2] = [1 - b1, 1 - b2]
       const a = { tri, b0: 1 - b1 - b2, b1, b2 }, level = s.bindNormal(a, scratch).y
-      const turf = lawn ? smoothstep(0.66, 0.82, level) * (1 - smoothstep(125, 160, s.bindPoint(a, scratch).y)) * 0.7 : 0
+      const turf = lawn && !DESERT ? smoothstep(0.66, 0.82, level) * (1 - smoothstep(125, 160, s.bindPoint(a, scratch).y)) * 0.7 : 0
       const lushness = Math.max(s.grip(a), turf)
       if (lushness < 0.42 + 0.22 * rnd() || (density === LAYERS.ferns.density && level < 0.6)) continue
       keep.push(a)
@@ -233,7 +233,9 @@ export class Undergrowth {
     keep.forEach((a, i) => {
       s.bindPoint(a, p).toArray(roots.at, i * 3)
       s.bindNormal(a, p).toArray(roots.out, i * 3)
-      roots.own.set([(i + rnd()) / keep.length, rnd(), (size[0] + (size[1] - size[0]) * rnd() ** 1.4) * (0.55 + 0.45 * lush[i]), lush[i]], i * 4)
+      // on the slender horn the coarse locks would bury what they grow on
+      const fine = DESERT && size === MANTLE.size ? 1 - 0.55 * smoothstep(118, 150, roots.at[i * 3 + 1] / s.scale) : 1
+      roots.own.set([(i + rnd()) / keep.length, rnd(), fine * (size[0] + (size[1] - size[0]) * rnd() ** 1.4) * (0.55 + 0.45 * lush[i]), DESERT ? s.lawn(a) : lush[i]], i * 4)
       s.skinAt(a, roots.bone, roots.weight, i * 4)
     })
     return roots

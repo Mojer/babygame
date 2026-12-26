@@ -1,4 +1,4 @@
-import { cullField, field } from './field'
+import { BOUNDS, cullField, field } from './field'
 
 export interface RawMesh {
   positions: Float32Array
@@ -22,8 +22,7 @@ const BLOCK = 4
 /** The beast in its bind pose. */
 export const buildMesh = (): RawMesh => meshOf({
   field, cull: cullField, skip: 8 + BLOCK * 2 * 0.87 * 1.5,
-  // whole cells apart from M1's corner (-78, -3, -170), so the route keeps the very same vertices
-  min: [-94, -3, -186], max: [94, 213, 186], cell: 2,
+  ...BOUNDS,
 })
 
 /** Naive surface nets over a signed distance field. Guaranteed edge-manifold. */

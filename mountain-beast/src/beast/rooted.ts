@@ -32,10 +32,23 @@ export const rootedGeometry = (model: { position: number[]; uv: number[]; index:
 
 /**
  * A material that grows the model. `grow` is the body of void grow(out vec3 at, out vec3 n): the vertex
- * in bind space, before the bones carry it; `helpers` stands before it. `tell` runs once the corner is lit, `paint` is the fragment's main.
+ * in bind space, before the bones carry it (or in the world, for plants `standing` on the ground); `helpers` stands before it. `tell` runs once the corner is lit, `paint` is the fragment's main.
  */
-export const growing = (declare: string, helpers: string, grow: string, uniforms: Record<string, IUniform>, tell: string, paint: string): MeshLambertMaterial =>
-  leafMaterial(declare + grow + tell, uniforms, `
+export const growing = (declare: string, helpers: string, grow: string, uniforms: Record<string, IUniform>, tell: string, paint: string, standing = false): MeshLambertMaterial =>
+  leafMaterial(declare + grow + tell + standing, uniforms, standing ? `
+    attribute vec3 rootAt; attribute vec3 rootOut; attribute vec4 own;
+    ${declare}${helpers}
+    void grow(out vec3 at, out vec3 n) { ${grow} }
+    void main() {
+      vec3 transformed, n; grow(transformed, n);
+      n = normalize(n);
+      vec4 mv = viewMatrix * vec4(transformed, 1.);
+      gl_Position = projectionMatrix * mv;
+      vec3 fromEye = transformed - cameraPosition;
+      haze(fromEye);
+      vLight = sunlight(transformed, n, -mv.z) + skylight(n);
+      ${tell}
+    }` : `
     #include <skinning_pars_vertex>
     attribute vec3 rootAt; attribute vec3 rootOut; attribute vec4 own;
     ${declare}${helpers}

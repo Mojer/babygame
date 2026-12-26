@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, Sphere, Triangle, Vector3 } from 'three'
 import { MeshBVH, type HitPointInfo } from 'three-mesh-bvh'
+import { DESERT } from '../level'
 import { BONE_COUNT, REF_HEIGHT } from './field'
 import { beastShape } from './shape'
 
@@ -57,6 +58,10 @@ export class BeastSurface {
     g.setAttribute('skinWeight', new BufferAttribute(this.skinWeight, 4))
     g.setAttribute('grip', new BufferAttribute(this.hold, 1))
     g.setAttribute('open', new BufferAttribute(shape.open, 1))
+    if (DESERT) {
+      g.setAttribute('lawn', new BufferAttribute(shape.lawn, 1, true))
+      g.setAttribute('bare', new BufferAttribute(shape.bare, 1, true))
+    }
     g.computeVertexNormals()
     this.nor = g.attributes.normal.array as Float32Array
     // reorders the index buffer, so everything keyed by triangle is built after it
@@ -66,6 +71,12 @@ export class BeastSurface {
     this.geometry = g
     this.neighbours = buildNeighbours(this.index, this.pos.length / 3)
     this.boneBounds = this.computeBoneBounds()
+  }
+
+  /** 1 in open grass, 0 in forest. */
+  lawn(a: Anchor): number {
+    const { lawn } = this.geometry.attributes
+    return a.b0 * lawn.getX(this.vertex(a.tri, 0)) + a.b1 * lawn.getX(this.vertex(a.tri, 1)) + a.b2 * lawn.getX(this.vertex(a.tri, 2))
   }
 
   /** World position of an anchor right now. */

@@ -80,8 +80,8 @@ export class Caves {
         motion.bodyFrame(motion.phase, frame)
         surface.point(anchor, g.from).y += 1.5
         surface.point(target, g.to).y += 3.5
-        const side = outward([(mouth[0] + landing[0]) / 2, 0, (mouth[2] + landing[2]) / 2], [0, mouth[2] * 0.6])
-        g.bend.addVectors(g.from, g.to).multiplyScalar(0.5).addScaledVector(side, 15 * k)
+        const side = outward([(mouth[0] + landing[0]) / 2, 0, (mouth[2] + landing[2]) / 2], trail.hub ?? [0, mouth[2] * 0.6])
+        g.bend.addVectors(g.from, g.to).multiplyScalar(0.5).addScaledVector(side, trail.arch * k)
       })
       return [{ name: trail.name, anchor, waking: 0, awake: false, gust }]
     })

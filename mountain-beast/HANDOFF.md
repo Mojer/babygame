@@ -1,10 +1,11 @@
 # 《山主》交接文件
 
-更新：2026-12-25。設計全貌在 [PLAN.md](PLAN.md)，美術進度在 [M2-PLAN.md](M2-PLAN.md)，路線圖在 [route.svg](route.svg)。這份只寫接手需要知道的事。
+更新：2026-12-25。設計全貌在 [PLAN.md](PLAN.md)，美術進度在 [M2-PLAN.md](M2-PLAN.md)，路線圖在 [route.svg](route.svg)。這份只寫接手需要知道的事。第二關（沙漠）集中寫在第 9 節。
 
 ## 1. 目前狀態
 
 - **M1 已由使用者試玩，評價「好玩」，同意進 M2，並要求玩法數值不動。**
+- **第二關「巨角獸」（沙漠、仙人掌、綠洲）做完，等使用者試玩。** 開 <http://localhost:5260/> 會先出現選關，也可直接開 `?level=2`。細節見第 9 節。
 - **M2.1 定調做完，等使用者選畫面風格。** 同一個遊戲有兩種風格，用網址切換：
   - 精緻寫意（預設，建議）：<http://localhost:5260/?style=mist>
   - 水墨青綠：<http://localhost:5260/?style=ink>
@@ -52,9 +53,9 @@ export PATH=/Users/kuma-roger/.nvm/versions/node/v22.23.2/bin:$PATH
 |---|---|
 | 安裝 | `npm install` |
 | 開發伺服器（5260） | `npx vite --host 127.0.0.1 --port 5260 --strictPort` |
-| 測試（約 8 秒） | `npm test`，加 `-- --disable-console-intercept` 可看到量測數字 |
+| 測試（兩關共約 15 秒） | `npm test`；只跑一關用 `npx vitest run --project 'level 1'`（或 `'level 2'`）。加 `-- --disable-console-intercept` 可看到量測數字 |
 | 型別檢查＋建置 | `npm run build` |
-| **重新產生巨獸**（約 45 秒） | `node tools/bake.mjs beast`，改過造型或路線後必做 |
+| **重新產生巨獸** | 第一關 `node tools/bake.mjs beast`（約 45 秒），第二關 `node tools/bake.mjs horned`（約 16 秒）。改過造型或路線後必做 |
 | 重新產生主角 | `node tools/bake.mjs traveller` |
 | 重畫天空 | `node tools/art/sky.mjs` |
 | 重畫岩石、苔蘚、筆觸貼圖 | `/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 tools/art/textures.py` |
@@ -62,7 +63,7 @@ export PATH=/Users/kuma-roger/.nvm/versions/node/v22.23.2/bin:$PATH
 | 截十二個關鍵場景 | `node tools/headless.mjs shots 200`，輸出到 `tools/out/`；後面可加場景名只截幾張 |
 | 驗證鍵盤操作 | `node tools/headless.mjs keys` |
 
-`headless.mjs` 需要開發伺服器先跑起來。前面加 `STYLE=ink` 看水墨版，加 `SITE=網址` 測別的伺服器。
+`headless.mjs` 需要開發伺服器先跑起來。前面加 `STYLE=ink` 看水墨版，加 `LEVEL=2` 看第二關，加 `SITE=網址` 測別的伺服器。
 
 **量幀率前先關掉其他開著遊戲的分頁**，包含 Claude 桌面版的內建瀏覽器，否則數字會低很多。`bench` 的畫面誤差偶爾出現 100 mm，是取樣點前方剛好有另一片皮膚擋住，不是真的偏移；多跑一次即可。
 
@@ -76,9 +77,10 @@ export PATH=/Users/kuma-roger/.nvm/versions/node/v22.23.2/bin:$PATH
 
 | 檔案 | 負責 |
 |---|---|
-| `src/beast/sculpt.ts` | 鹿的造型：頭、角、鬃毛、岩塊。**改外形改這裡** |
-| `src/beast/field.ts` | 把造型、路線、骨骼權重、可抓程度合成一個距離場 |
-| `src/beast/route.ts` | 路線：岩棚、坡道、攀爬段、風穴。`SPECS` 已凍結 |
+| `src/level.ts` | 目前是哪一關（`LEVEL`、`DESERT`）與每關的文字。一個頁面只有一關，換關就是換網址 |
+| `src/beast/species.ts`、`field.ts` | 一隻巨獸要提供哪些東西；`field.ts` 依關卡選出其中一隻，其他程式都從這裡取用 |
+| `src/beast/elk/`、`src/beast/horned/` | 各巨獸的造型 `sculpt.ts`、路線 `way.ts`、合成距離場與骨骼 `field.ts`。**改外形、改路線改這裡。** 第一關的 `way.ts` 已凍結 |
+| `src/beast/route.ts` | 把路線規格變成岩棚、坡道、攀爬段、風穴，兩關共用 |
 | `src/beast/mesher.ts`、`bake.ts`、`shape.ts` | 距離場 → 封閉網格 → 路線以外加細 → 權重、受光、樹的位置 → `src/art/beast.bin` |
 | `src/beast/surface.ts` | 核心：附著點、在變形表面上移動、尋找最近表面 |
 | `src/beast/motion.ts`、`tremors.ts` | 步態、呼吸、抖動與節奏 |
@@ -132,7 +134,7 @@ export PATH=/Users/kuma-roger/.nvm/versions/node/v22.23.2/bin:$PATH
 
 ### 畫面
 
-11. 改過 `sculpt.ts`、`field.ts`、`route.ts`、`bake.ts` 就要重新產生巨獸，再跑完整測試。
+11. 改過任一關的 `sculpt.ts`、`field.ts`、`way.ts`，或共用的 `route.ts`、`bake.ts`，就要重新產生巨獸，再跑完整測試。
 12. **綠色柔軟的地方才抓得住。** 裝飾植物只長在 `grip` 夠高的皮膚上，岩壁保持乾淨。
 13. 每種材質直接輸出可以顯示的顏色（`paint.ts` 的 `toDisplay`），霧與光暈都在這之後混合。
 14. 透空的葉片一律用 `leafMaterial`。改回逐像素打光會從 60 fps 掉到 10–25 fps。
@@ -185,3 +187,58 @@ export PATH=/Users/kuma-roger/.nvm/versions/node/v22.23.2/bin:$PATH
 - 跑步的騰空感、軀幹扭轉；手指沒有骨架，抓握時手掌仍是張開的。
 - 披風起皺時圓徽裡的鹿角不易辨認，可簡化加粗。
 
+## 9. 第二關：巨角獸（沙漠）
+
+使用者附上孩子的手繪圖，要求做成新關卡：怪獸與第一關一樣大（200 m）、有超長大巨角、場景是有仙人掌與綠洲的沙漠。圖檔 `photo_2026-12-25 22.05.26.jpeg` 沒有加入 git，要不要放進去先問使用者。
+
+### 使用者已決定
+
+- 終點是**巨角尖端**：左後腿 → 側腹 → 背 → 頭 → 沿角螺旋往上。
+- 背上的**小屋是休息點**；拿三叉戟的**守護者不攻擊**，玩家靠近時會看著玩家並指向巨角。
+
+### 圖上的標示怎麼做成遊戲
+
+| 圖上 | 遊戲裡 |
+|---|---|
+| 直線＝森林、點＝草皮 | 深綠與黃綠兩種皮膚，都抓得住 |
+| 格子＝石頭 | 紅砂岩，會打滑 |
+| 長角 | 下半是草皮，128 m 以上露出角質，只有踏台和外緣那條森林抓得住 |
+| 短角、耳朵、尾巴、爪子 | 光滑，抓不住 |
+| 眼睛與眼眶、小屋、三叉戟人物、棕櫚樹 | 都有 |
+
+三種皮膚的範圍是從圖上描下來的，在 `horned/sketch.ts`，座標就是圖的像素。圖比 200 m 的身體窄，`ALONG` 負責把它沿身體拉長。
+
+### 檔案
+
+| 檔案 | 負責 |
+|---|---|
+| `src/land.ts` | 沙丘高度、綠洲、仙人掌與棕櫚的位置與碰撞。巨獸走的帶狀區域保持平坦，沒有仙人掌 |
+| `src/look/oases.ts`、`forms.ts` | 水面、棕櫚、仙人掌與岩石；用程式組出簡單立體的工具 |
+| `src/look/meadow.ts` | 沙地、沙紋、綠洲周圍的草，與第一關共用 |
+| `src/beast/camp.ts`、`obstacles.ts` | 小屋與守護者的樣子和動作；它們的碰撞 |
+| `src/beast/hide.ts` 的 `MIST_COAT` | 第二關的皮膚 |
+| `src/ui/levels.ts` | 選關畫面 |
+| `tests/desert/` | 第二關的測試 |
+
+### 量測結果
+
+| 項目 | 結果 |
+|---|---|
+| 照規則自動通關 | 三組種子 384／364／368 秒，滑落 1／0／0 次（第一關約 300 秒） |
+| 從腳邊開始 | 八種步伐時機都上得去 |
+| 巨角上的最大抖動 | 低於 1.6 g（測試把關） |
+| 幀率 | 59–60 fps，條件同第 1 節 |
+| 下載量 | 第二關的巨獸 4.3 MB。從選關畫面選第二關時，第一關的巨獸（8.3 MB）會先在背景下載；直接開 `?level=2` 就不會 |
+
+### 這一輪順便改到第一關的地方
+
+- **鏡頭**（`camera.ts`）：腿或角擺動時，鏡頭會陷進身體、看不到主角。現在不會陷進去，背後太擠會自動轉向空曠處。主角不在畫面內的時間，第一關 3.5% → 0.7%，第二關 12.5% → 0.8%。
+- **機器人**（`bot.ts`）：摔到地面會先等體力恢復再爬。
+- 第一關的造型、路線、手感數值、`beast.bin` 與 `m1-feel.json` 都沒有變，31 項測試通過。
+
+### 還沒做
+
+- 真人還沒玩過；第二關比第一關長約兩成，難度需要試玩判斷。
+- 水墨版可以玩，但遠景仍是第一關的山，沒有沙漠專屬的樣子。
+- 沒有沙塵、熱浪、腳印，也沒有第二關專屬的音效。
+- 小屋只有外觀，不能進去。

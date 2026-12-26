@@ -1,9 +1,9 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-import { ROUTE, field, gripAt, noise3, smoothstep, weightsAt } from './field'
+import { ROUTE, bareAt, field, gripAt, lawnAt, plantAt, smoothstep, weightsAt } from './field'
 import { buildMesh, type RawMesh } from './mesher'
 import { hash } from './sdf'
-import { BUSH, FIR, PINE, SNAG, type Shape } from './shape'
+import type { Shape } from './shape'
 
 export interface BakeOptions {
   /** Edges are halved while their middle lies further off the true surface than this share of their length. */
@@ -16,7 +16,7 @@ export interface BakeOptions {
 
 export const DESKTOP: BakeOptions = { tolerance: 0.13, finest: 1.5, passes: 2, rays: 24 }
 
-/** Everything within this many metres of the route stays exactly as M1 left it. */
+/** Everything within this many metres of the route keeps the even mesh its climbs were tested on. */
 const HANDS_OFF = 5
 
 export const bakeShape = (options: BakeOptions = DESKTOP, log: (line: string) => void = () => {}): Shape => {
@@ -27,7 +27,7 @@ export const bakeShape = (options: BakeOptions = DESKTOP, log: (line: string) =>
   const shape: Shape = {
     position: mesh.positions, index: mesh.index,
     skinIndex: new Uint8Array(count * 4), skinWeight: new Float32Array(count * 4),
-    grip: new Float32Array(count), open: new Float32Array(count), trees: new Float32Array(0),
+    grip: new Float32Array(count), lawn: new Uint8Array(count), bare: new Uint8Array(count), open: new Float32Array(count), trees: new Float32Array(0),
   }
   const bones = [0, 0, 0, 0], weights = [0, 0, 0, 0]
   for (let i = 0; i < count; i++) {
@@ -36,6 +36,8 @@ export const bakeShape = (options: BakeOptions = DESKTOP, log: (line: string) =>
     shape.skinIndex.set(bones, i * 4)
     shape.skinWeight.set(weights, i * 4)
     shape.grip[i] = gripAt(x, y, z)
+    shape.lawn[i] = Math.round(255 * lawnAt(x, y, z))
+    shape.bare[i] = Math.round(255 * bareAt(x, y, z))
   }
   log('weights done')
   const g = new BufferGeometry()
@@ -264,21 +266,15 @@ export const openness = (g: BufferGeometry, rays: number, reach: number, floor: 
   return out
 }
 
-/** Forest on the back and shoulders: firs on the slopes, pines on the edges, dead wood near the peak. */
+/** Lets every vertex, in no particular order, grow what suits it, as long as there is room. */
 const plant = (position: Float32Array, normal: Float32Array, grip: Float32Array): Float32Array => {
   const order = Array.from({ length: position.length / 3 }, (_, i) => i).sort((a, b) => hash(a, 1, 2) - hash(b, 1, 2))
   const out: number[] = [], taken = new Map<string, number[][]>()
   for (const i of order) {
-    const x = position[i * 3], y = position[i * 3 + 1], z = position[i * 3 + 2], ny = normal[i * 3 + 1]
-    if (y < 40 || ny < 0.42 || z > 96 || ROUTE.offTrail(x, y, z) < 0.8) continue
-    const luck = hash(i, 3, 4)
-    const wood = smoothstep(-0.30, 0.35, noise3(x / 24, y / 40, z / 24 + 9)) * smoothstep(48, 62, y) * (1 - smoothstep(148, 170, y)) * (1 - smoothstep(72, 92, z))
-    const edge = noise3(x / 11 + 30, y / 11, z / 11)
-    let kind = -1, room = 0
-    if (luck < 0.62 * wood && ny > 0.5) [kind, room] = edge > 0.22 ? [PINE, 5.2] : [FIR, 3.1]
-    else if (luck > 0.80 && y > 52 && grip[i] > 0.3) [kind, room] = [BUSH, 2.6]
-    else if (y > 140 && luck > 0.72) [kind, room] = [SNAG, 6.5]
-    if (kind < 0) continue
+    const x = position[i * 3], y = position[i * 3 + 1], z = position[i * 3 + 2]
+    const grown = plantAt({ x, y, z, ny: normal[i * 3 + 1], grip: grip[i], vertex: i })
+    if (!grown) continue
+    const [kind, room, height] = grown
     const cell = (dx: number, dy: number, dz: number) => `${Math.floor(x / 7) + dx},${Math.floor(y / 7) + dy},${Math.floor(z / 7) + dz}`
     let free = true
     for (let k = 0; k < 27 && free; k++) {
@@ -288,8 +284,7 @@ const plant = (position: Float32Array, normal: Float32Array, grip: Float32Array)
     }
     if (!free) continue
     taken.set(cell(0, 0, 0), [...(taken.get(cell(0, 0, 0)) ?? []), [x, y, z, room]])
-    const size = hash(i, 8, 1)
-    out.push(i, kind === FIR ? 6.5 + 6 * size * size + 2 * wood : kind === PINE ? 5 + 3.5 * size : kind === BUSH ? 1.2 + 1.5 * size : 5 + 4 * size, hash(i, 2, 9) * 6.283, kind)
+    out.push(i, height, hash(i, 2, 9) * 6.283, kind)
   }
   return new Float32Array(out)
 }

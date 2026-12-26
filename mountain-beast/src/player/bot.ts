@@ -193,6 +193,8 @@ export class RouteBot {
   private onPlains(): Controls {
     const { player: p, caves, surface } = this.sim
     if (this.wasOn) this.wasOn = false
+    // whoever grabs again at once, with no strength left, only falls again
+    if (p.exhausted || (p.stamina < 95 && this.sim.surface.nearest(p.position, 6))) return IDLE
     if (caves.highest) {
       const base = caves.rescue.from
       const close = Math.hypot(base.x - p.position.x, base.z - p.position.z) < 4

@@ -1,5 +1,7 @@
 import GUI from 'three/examples/jsm/libs/lil-gui.module.min.js'
+import { SUMMIT } from '../beast/field'
 import type { ShakeKind } from '../beast/motion'
+import { DESERT } from '../level'
 import type { Game } from '../main'
 
 export const buildPanel = (game: Game): GUI => {
@@ -30,11 +32,15 @@ export const buildPanel = (game: Game): GUI => {
 
   const places = gui.addFolder('傳送')
   const spot = (name: string, go: () => void) => places.add({ go }, 'go').name(name)
-  spot('草原起點', () => game.goToPlains())
-  spot('前腿旁', () => game.goTo(70, 0, 88))
+  spot(DESERT ? '沙漠起點' : '草原起點', () => game.goToPlains())
+  if (DESERT) {
+    spot('後腿旁', () => game.goTo(70, 0, -20))
+    spot('背上小屋', () => game.goTo(5, 137, -30))
+    spot('巨角根部', () => game.goTo(0, 106, 84))
+  } else spot('前腿旁', () => game.goTo(70, 0, 88))
   sim.caves.list.forEach((cave) => spot(cave.name, () => game.goToCave(cave)))
-  spot('山頂', () => game.goTo(0, 206, -8))
-  spot('頭頂', () => game.goTo(0, 110, 135))
+  spot(DESERT ? '角尖' : '山頂', () => game.goTo(SUMMIT[0], SUMMIT[1] + 6, SUMMIT[2]))
+  if (!DESERT) spot('頭頂', () => game.goTo(0, 110, 135))
   gui.close()
   return gui
 }

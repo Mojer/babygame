@@ -1,13 +1,14 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, ShaderMaterial, Vector3, type Data3DTexture, type IUniform, type Texture } from 'three'
+import { DESERT } from '../level'
 import { AIR, FOG, NOISE } from '../look/paint'
-import { EYE_FACING, EYE_RADIUS, SKULL_DOWN, SKULL_OUT } from './sculpt'
+import { EYE } from './field'
 
 /** How far the lids stand apart at a place along the slit; positive outside the opening. */
 const LIDS = /* glsl */`
   uniform vec3 look, along, up; uniform float shut;
   /** x: outside the opening, y: distance below the upper lid. */
   vec2 lids(vec3 d) {
-    float x = dot(d, along), y = dot(d, up), arch = max(1. - pow(abs(x + .06) / .90, 2.4), -.6);
+    float x = dot(d, along), y = dot(d, up), arch = max(1. - pow(abs(x + .06) / .90, 2.4), -.6) * ${(EYE.open ?? 1).toFixed(3)};
     float low = -.33 * arch - .02 * x, high = mix(.40 * arch + .07 * x, low + .02, shut);
     float o = max(y - high, low - y);
     return vec2(dot(d, look) < 0. ? 1. : o, high - y);
@@ -21,12 +22,13 @@ export class Eye {
   private readonly look: Vector3
 
   constructor(side: number, scale: number, noise: Data3DTexture, stone: Texture) {
-    this.gaze = new Vector3(EYE_FACING[0] * side, EYE_FACING[1], EYE_FACING[2]).normalize()
+    this.gaze = new Vector3(EYE.facing[0] * side, EYE.facing[1], EYE.facing[2]).normalize()
     this.look = this.gaze.clone()
-    const along = new Vector3(...SKULL_DOWN).addScaledVector(this.gaze, -this.gaze.dot(new Vector3(...SKULL_DOWN))).normalize()
+    const slit = new Vector3(EYE.along[0] * side, EYE.along[1], EYE.along[2])
+    const along = slit.clone().addScaledVector(this.gaze, -this.gaze.dot(slit)).normalize()
     const up = new Vector3().crossVectors(this.gaze, along)
-    if (up.dot(new Vector3(...SKULL_OUT)) < 0) up.negate()
-    this.mesh = new Mesh(front(this.gaze, along, up, EYE_RADIUS * scale), new ShaderMaterial({
+    if (up.dot(new Vector3(...EYE.up)) < 0) up.negate()
+    this.mesh = new Mesh(front(this.gaze, along, up, EYE.radius * scale), new ShaderMaterial({
       side: DoubleSide,
       uniforms: { shut: this.shut, look: { value: this.look }, along: { value: along }, up: { value: up }, noiseMap: { value: noise }, stoneMap: { value: stone }, haze: { value: 1 } },
       vertexShader: `${LIDS}
@@ -86,7 +88,7 @@ const PAINT = /* glsl */`
       float r = length(e), a = atan(e.y, e.x);
       float fibre = texture(noiseMap, vec3(cos(a), sin(a), r * .5) * 1.1).a * .55 + texture(noiseMap, vec3(cos(a) * 2.7, sin(a) * 2.7, r * .8 + .3)).a * .45;
       float ring = smoothstep(.15, .50, r + (fibre - .5) * .26);
-      float pupil = 1. - smoothstep(.88, 1.06, length(e * vec2(2.9, 6.6)));
+      float pupil = 1. - smoothstep(.88, 1.06, length(e * ${DESERT ? 'vec2(4.4)' : 'vec2(2.9, 6.6)'}));
       float rim = smoothstep(.47, .58, r);
       float under = smoothstep(.0, .22, lid.y);
       #ifdef INK
@@ -114,7 +116,7 @@ const PAINT = /* glsl */`
         c = wash(PAPER, vec4(.18 + .75 * (1. - tone) * .7 + (1. - edge) * 1.2 + fold * .5, 0., .35, .1));
       #else
         vec4 mid = texture(noiseMap, d * .55 + .3);
-        c = mix(vec3(.028, .029, .025), vec3(.250, .232, .188), smoothstep(.10, .92, tone)) * mix(vec3(1.12, .96, .78), vec3(.9, .96, .92), mid.r);
+        c = mix(${DESERT ? 'vec3(.110, .055, .032), vec3(.560, .380, .235)' : 'vec3(.028, .029, .025), vec3(.250, .232, .188)'}, smoothstep(.10, .92, tone)) * mix(vec3(1.12, .96, .78), vec3(.9, .96, .92), mid.r);
         c = toDisplay(mix(c, vec3(.120, .135, .055) * (.4 + grain.w), smoothstep(.45, .70, mid.a * .6 + dot(d, up) * .5) * smoothstep(.10, .30, lid.x)) * light * .92);
       #endif
     }

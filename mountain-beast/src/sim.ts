@@ -1,5 +1,7 @@
 import { Vector3 } from 'three'
 import { SUMMIT } from './beast/field'
+import { groundAt, keepClear } from './land'
+import { DESERT } from './level'
 import { BeastMotion, type BeastTuning } from './beast/motion'
 import { BeastSurface, type Anchor } from './beast/surface'
 import { Forest } from './beast/trees'
@@ -38,6 +40,7 @@ export class Sim {
     this.forest = new Forest(this.surface)
     this.player.wind = (p) => this.caves.flow(p)
     this.player.forest = this.forest
+    if (DESERT) this.player.land = { groundAt, keepClear }
     this.summitAnchor = this.surface.anchorAtBind(new Vector3(...SUMMIT).multiplyScalar(this.motion.scale))
   }
 

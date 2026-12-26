@@ -1,6 +1,20 @@
 import { BackSide, Mesh, ShaderMaterial, SphereGeometry, type Data3DTexture, type Texture, type Vector3 } from 'three'
+import { DESERT } from '../level'
 import { AIR, NOISE } from './paint'
 import { INK } from './style'
+
+/** Tables of rock standing one behind the other over far dunes. */
+const MESAS = /* glsl */`
+    if (d.y < .16) for (int i = 0; i < 4; i++) {
+      float f = float(i);
+      float block = texture(noiseMap, vec3(ring * (.62 + f * .23), .2 + f * .29)).r + (texture(noiseMap, vec3(ring * (5.1 + f), .7)).r - .5) * .05;
+      float table = smoothstep(.560, .572, block) * .62 + smoothstep(.635, .643, block) * .38;
+      float h = (.092 - f * .020) * table + (.030 - f * .006) * texture(noiseMap, vec3(ring * (1.1 + f), .4)).r - .006;
+      float beds = texture(noiseMap, vec3(ring * .8, d.y * 5.5 + f * .3)).r;
+      vec3 rock = mix(vec3(.560, .375, .300), vec3(.720, .520, .395), smoothstep(.40, .60, beds));
+      vec3 hill = mix(airColor(normalize(vec3(d.x, 0., d.z))), rock, .20 + f * .14);
+      c = mix(c, hill, smoothstep(.0008, -.0008, d.y - h) * mix(.10, 1., smoothstep(-.002, h * .8 + .002, d.y)));
+    }`
 
 const MIST_SKY = /* glsl */`
   uniform sampler2D skyMap;
@@ -17,17 +31,18 @@ const MIST_SKY = /* glsl */`
     vec3 cloud = textureLod(skyMap, uv, 0.).rgb;
     cloud *= smoothstep(0., .03, d.y) * mix(.50, 1., smoothstep(.02, .34, d.y));
     vec3 veil = airColor(normalize(vec3(d.x, max(d.y, 0.) * .35, d.z)));
-    c = c * (1. - cloud.b) + cloud.r * mix(vec3(.96, .93, .86), vec3(1.06, .96, .78), s * s) * .80 + cloud.g * veil * vec3(.80, .85, .90);
+    ${DESERT ? `// dry air holds only high thin cloud, lit through and through
+    c = mix(c, mix(veil, vec3(1., .955, .86), .55 + .45 * smoothstep(.05, .6, cloud.r)), smoothstep(.15, 1., cloud.b) * .46);` : `c = c * (1. - cloud.b) + cloud.r * mix(vec3(.96, .93, .86), vec3(1.06, .96, .78), s * s) * .80 + cloud.g * veil * vec3(.80, .85, .90);`}
 
     vec2 ring = normalize(d.xz);
-    if (d.y < .12) for (int i = 0; i < 4; i++) {
+    ${DESERT ? MESAS : `if (d.y < .12) for (int i = 0; i < 4; i++) {
       float f = float(i);
       float ridge = texture(noiseMap, vec3(ring * (.42 + f * .33), .2 + f * .29)).r * .62 + texture(noiseMap, vec3(ring * (1.9 + f), .7)).r * .27 + texture(noiseMap, vec3(ring * (6.1 + f), .4)).a * .11;
       float h = (.115 - f * .026) * ridge - .014;
       vec3 hill = mix(airColor(normalize(vec3(d.x, 0., d.z))), vec3(.310, .385, .385), .10 + f * .085);
       // mist lies in the valleys between them
       c = mix(c, hill, smoothstep(.0009, -.0009, d.y - h) * mix(.55, 1., smoothstep(-.010, h, d.y)));
-    }
+    }`}
     return c;
   }`
 

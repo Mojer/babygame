@@ -1,8 +1,10 @@
 import { MeshLambertMaterial, type Data3DTexture, type Texture } from 'three'
+import { DESERT } from '../level'
 import { BACKLIGHT, NOISE } from '../look/paint'
 import type { Sheets } from '../look/sheets'
 import { INK } from '../look/style'
-import { SKULL, SKULL_DOWN, SKULL_OUT } from './sculpt'
+import { SKULL, SKULL_DOWN, SKULL_OUT } from './elk/sculpt'
+import { EAR_LOOK } from './horned/sculpt'
 
 /** Lays a flat tiling sheet over the body from three sides, in bind space. */
 const TRIPLANAR = /* glsl */`
@@ -18,8 +20,14 @@ const TRIPLANAR = /* glsl */`
   vec3 tilt(vec3 n, vec3 slope) { return normalize(n - slope + n * dot(n, slope)); }`
 
 /** The colour of growth over the whole body, shared by the hide and everything that stands on it. */
-export const MOSS_TINT = /* glsl */`
-  vec3 mossTint(vec4 wide, vec4 mid) {
+export const MOSS_TINT = DESERT ? /* glsl */`
+  vec3 mossTint(vec4 wide, vec4 mid, float lawn) {
+    float t = mid.r * .6 + wide.r * .4;
+    vec3 wood = mix(vec3(.046, .098, .040), vec3(.112, .172, .058), smoothstep(.30, .72, t));
+    vec3 grass = mix(vec3(.215, .265, .062), vec3(.385, .345, .098), smoothstep(.30, .72, t));
+    return mix(wood, grass, lawn);
+  }` : /* glsl */`
+  vec3 mossTint(vec4 wide, vec4 mid, float lawn) {
     vec3 c = mix(vec3(.118, .150, .062), vec3(.235, .238, .092), smoothstep(.30, .72, mid.r * .6 + wide.r * .4));
     return mix(c, vec3(.300, .245, .118), smoothstep(.52, .82, mid.a * .55 + wide.a * .45) * .75);
   }`
@@ -27,7 +35,12 @@ export const MOSS_TINT = /* glsl */`
 const glsl = (v: readonly number[]) => `vec3(${v.map((n) => n.toFixed(5)).join(', ')})`
 
 /** Stone that hands once dressed: plates on the head (the same ones sculpt.ts builds) and bands round the legs. */
-const CARVING = /* glsl */`
+const PLAIN = /* glsl */`
+  uniform sampler2D carveMap; uniform float bodyScale;
+  struct Carving { float inside; vec2 at; float tile; vec3 u; vec3 v; };
+  Carving carvingAt(vec3 p) { return Carving(-9., vec2(0.), 1., vec3(1., 0., 0.), vec3(0., 1., 0.)); }
+  vec4 carved(Carving k, vec3 px, vec3 py) { return vec4(.5, .5, 1., 1.); }`
+const CARVING = DESERT ? PLAIN : /* glsl */`
   uniform sampler2D carveMap; uniform float bodyScale;
   /** Metres in from the edge, place on the pattern, size of one repeat, and the two ways the pattern runs. */
   struct Carving { float inside; vec2 at; float tile; vec3 u; vec3 v; };
@@ -94,7 +107,7 @@ const MIST_HIDE = /* glsl */`
   float drip = texture(noiseMap, p * vec3(.30, .035, .30) + .5).r;
   float lush = cushion.look.y * .42 + leaf.look.y * mix(.12, .34, close) + drip * .16 + mid.r * .16;
   // near the eye it lies between locks that stand on it, and has to pass for more of the same
-  vec3 moss = mossTint(wide, mid) * mix(mix(.62, .10, smoothstep(10., 34., seen)), 1.45, smoothstep(.16, .86, lush));
+  vec3 moss = mossTint(wide, mid, 0.) * mix(mix(.62, .10, smoothstep(10., 34., seen)), 1.45, smoothstep(.16, .86, lush));
   vec3 grass = mix(vec3(.055, .072, .030), vec3(.290, .280, .118), cushion.look.y * .5 + leaf.look.y * .3 + mid.r * .2);
 
   // dressed stone, broken away here and there, with dirt and moss left in the grooves
@@ -121,6 +134,54 @@ const MIST_HIDE = /* glsl */`
   hollow = mix(hollow, .30 + .70 * relief.a, dressed * (1. - soft));
   float fuzz = soft;`
 
+/** Forest and grass on sandstone laid in courses; horn, claw and the skin of ears and tail have nothing on them. */
+const MIST_COAT = /* glsl */`
+  float close = smoothstep(130., 20., seen);
+  Lay block = lay(stoneMap, p / 13. + .3, w, px / 13., py / 13.), cushion = lay(mossMap, p / 9., w, px / 9., py / 9.);
+  Lay big = lay(stoneMap, p / 47., w, px / 47., py / 47.), chip = Lay(vec3(0.), vec2(.5)), leaf = chip;
+  if (close > 0.) {
+    leaf = lay(mossMap, p / 2.6 + .5, w, px / 2.6, py / 2.6);
+    chip = lay(stoneMap, p / 3.7, w, px / 3.7, py / 3.7);
+  }
+  float rough = vGrip + (.5 - block.look.x) * .30 + (cushion.look.x - .5) * .30;
+  float hold = smoothstep(.36, .62, rough + (leaf.look.x - .5) * .16 * close) * (1. - vBare);
+  float lawn = smoothstep(.30, .70, vLawn + (mid.r - .5) * .5 + (leaf.look.y - .5) * .2);
+
+  float tone = big.look.y * .40 + block.look.y * .30 + mix(.5, chip.look.y, close) * .30;
+  float bed = texture(noiseMap, vec3(.13, (p.y + (wide.r - .5) * 6.) / 11., .31)).r;
+  vec3 rock = mix(vec3(.115, .058, .034), vec3(.640, .440, .275), smoothstep(.14, .92, tone));
+  rock = mix(rock, rock * vec3(1.10, .74, .56), smoothstep(.46, .62, bed) * .8);
+
+  float drip = texture(noiseMap, p * vec3(.30, .035, .30) + .5).r;
+  float lush = cushion.look.y * .42 + leaf.look.y * mix(.12, .34, close) + drip * .16 + mid.r * .16;
+  vec3 moss = mossTint(wide, mid, lawn) * mix(mix(mix(.62, .10, smoothstep(10., 34., seen)), .52, lawn * .5), 1.45, smoothstep(.16, .86, lush));
+
+  vec3 b = p / bodyScale;
+  float grain = texture(noiseMap, p * vec3(.23, .034, .23)).r, fine = texture(noiseMap, p / 6.1).a;
+  // growth rings on the short horns and claws, stained toward the root
+  float great = step(90., b.z) * step(100., b.y), hard = max(great, step(50., b.z) * step(b.y, 98.) + step(b.y, 26.));
+  // the great horn is wound like a rope, wider below
+  float phase = mix(b.y * 3.1 + mid.r * 5. + fine * 1.5, b.y * 1.75 + atan(b.x, b.z - 113.) + mid.r * 2. + fine * .8, great);
+  float ring = sin(phase), root = great > 0. ? smoothstep(172., 118., b.y) * .75 : b.y < 30. ? smoothstep(3., 11., b.y) : smoothstep(62., 84., b.y);
+  vec3 ivory = mix(vec3(.560, .455, .300), vec3(.820, .735, .560), smoothstep(.25, .75, grain * .6 + fine * .4)) * mix(1., mix(.86, .58, great), smoothstep(-.3, -.95, ring)) * mix(vec3(1.), vec3(.50, .38, .28), root);
+  // hide: dark and folded, darkest inside the ears as it was drawn
+  vec3 look = vec3(${glsl(EAR_LOOK)} * vec3(b.x < 0. ? -1. : 1., 1., 1.));
+  float inner = step(97., b.y) * step(b.z, 60.) * step(-20., b.z) * smoothstep(.15, .55, dot(bn, normalize(look)));
+  float vein = texture(noiseMap, p * vec3(.16, .012, .16) + .2).r;
+  vec3 hide = mix(vec3(.105, .066, .046), vec3(.330, .222, .150), smoothstep(.2, .8, chip.look.y * .4 + grain * .35 + fine * .25));
+  hide = mix(hide, mix(vec3(.036, .014, .013), vec3(.215, .078, .056), smoothstep(.30, .78, vein * .75 + fine * .25)), inner);
+  vec3 skin = mix(hide, ivory, min(hard, 1.));
+
+  diffuseColor.rgb = mix(mix(rock, moss, hold * (1. - smoothstep(160., 700., seen) * .20)), skin, vBare);
+  float soft = hold;
+  vec3 stoneSlope = big.slope * .55 + block.slope * .60 + chip.slope * .65 * close;
+  vec3 skinSlope = chip.slope * mix(.45, .12, min(hard, 1.)) * close + block.slope * .12 + vec3(0., cos(phase) * mix(.10, .42, great) * min(hard, 1.), 0.);
+  vec3 mossSlope = cushion.slope * .85 + leaf.slope * .62 * close;
+  vec3 facet = tilt(bn, mix(mix(stoneSlope, mossSlope, soft), skinSlope, vBare));
+  float hollow = mix(mix(.48, 1., smoothstep(.05, .55, block.look.x * .6 + big.look.x * .4)), mix(mix(.62, .35, smoothstep(10., 34., seen)), 1., smoothstep(.05, .7, cushion.look.x)), soft);
+  hollow = mix(hollow, .85, vBare);
+  float fuzz = soft;`
+
 const MIST_LIGHT = /* glsl */`
   reflectedLight.indirectDiffuse *= mix(vec3(.42, .46, .52), vec3(1.), vOpen) * hollow;
   reflectedLight.directDiffuse *= mix(1., hollow, .5);
@@ -141,7 +202,7 @@ const INK_HIDE = /* glsl */`
     dressed = smoothstep(.0, .16, carving.inside) * smoothstep(.30, .55, abs(dot(bn, cross(carving.u, carving.v)))) * smoothstep(.36, .43, texture(noiseMap, p / 27. + .2).r * .62 + block.look.y * .38);
     relief = carved(carving, px, py);
   }
-  float turf = smoothstep(.40, .72, bn.y + (mid.r - .5) * .55) * (1. - smoothstep(140., 172., p.y)) * (1. - .92 * dressed);
+  float turf = ${DESERT ? '0.' : 'smoothstep(.40, .72, bn.y + (mid.r - .5) * .55) * (1. - smoothstep(140., 172., p.y)) * (1. - .92 * dressed)'};
   float soft = max(hold, turf * .85);
   vec3 facet = tilt(bn, (big.slope * 1.3 + block.slope * .8 * close) * mix(1., .35, soft));`
 
@@ -172,8 +233,8 @@ const INK_PAINT = /* glsl */`
   // malachite where it can be held, ochre on bare stone, indigo high up and in the folds
   float dots = smoothstep(.45, .72, marks.b) * soft * smoothstep(.40, .62, mid.a * .6 + dark * .5);
   float pool = marks.a * .55 + mid.r * .45;
-  float green = soft * (.14 + .66 * smoothstep(.34, .78, pool)) * mix(.60, 1., dark) + dots * .30;
-  float ochre = (1. - soft) * (.16 + .55 * smoothstep(.35, .8, pool)) * (1. - smoothstep(110., 190., p.y) * .7);
+  float green = ${DESERT ? 'mix(1., .55, vLawn) * ' : ''}soft * (.14 + .66 * smoothstep(.34, .78, pool)) * mix(.60, 1., dark) + dots * .30;
+  float ochre = (1. - soft) * (.16 + .55 * smoothstep(.35, .8, pool)) * (1. - smoothstep(110., 190., p.y) * .7)${DESERT ? ' + soft * vLawn * .42 * pool' : ''};
   float indigo = soft * dark * .20 + (1. - soft) * (.10 + .42 * smoothstep(90., 195., p.y)) * (.5 + pool) + dots * .30;
   ink += dots * .40;
   // the foot of every mass is left to the mist
@@ -203,19 +264,20 @@ export const hideMaterial = (noise: Data3DTexture, sheets: Sheets, carving: Text
     })
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute float grip; attribute float open;
+        attribute float grip; attribute float open; ${DESERT ? 'attribute float lawn; attribute float bare; varying float vLawn; varying float vBare;' : ''}
         varying vec3 vBind; varying vec3 vBindNormal; varying float vGrip; varying float vOpen; varying mat3 vTurn; varying float vWorldY;`)
       .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
         vTurn = normalMatrix * mat3(skinMatrix);`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vBind = position; vBindNormal = normal; vGrip = grip; vOpen = open;`)
+        vBind = position; vBindNormal = normal; vGrip = grip; vOpen = open; ${DESERT ? 'vLawn = lawn; vBare = bare;' : ''}`)
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvWorldY = transformed.y;')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>
         uniform sampler2D stoneMap, mossMap, brushMap;
         varying vec3 vBind; varying vec3 vBindNormal; varying float vGrip; varying float vOpen; varying mat3 vTurn; varying float vWorldY;
+        ${DESERT ? 'varying float vLawn; varying float vBare;' : ''}
         ${NOISE}${MOSS_TINT}${TRIPLANAR}${CARVING}${STROKES}${BACKLIGHT}`)
-      .replace('#include <color_fragment>', PLACE + (INK ? INK_HIDE : MIST_HIDE))
+      .replace('#include <color_fragment>', PLACE + (INK ? INK_HIDE : DESERT ? MIST_COAT : MIST_HIDE))
       .replace('#include <normal_fragment_maps>', 'normal = normalize(vTurn * facet);')
     shader.fragmentShader = INK
       ? shader.fragmentShader.replace('#include <opaque_fragment>', INK_PAINT)

@@ -1,6 +1,8 @@
 import { ROUTE } from '../beast/field'
 import { INK } from '../look/style'
+import { DESERT, LEVELS, TEXT } from '../level'
 import type { Game } from '../main'
+import { goToLevel } from './levels'
 
 const RING = 2 * Math.PI * 26
 
@@ -11,7 +13,7 @@ export class Hud {
   private notice = ''
   private noticeLeft = 0
 
-  constructor(onRestart: () => void) {
+  constructor(onRestart: () => void, onLevels: () => void) {
     this.root.className = INK ? 'hud ink' : 'hud'
     this.root.innerHTML = `
       <div class="alarm" data-id="alarm"></div>
@@ -24,7 +26,8 @@ export class Hud {
       <div class="notice" data-id="notice"></div>
       <div class="hint" data-id="hint"></div>
       <div class="keys">WASD 移動　Shift／右鍵 抓緊　Space 跳躍，空中按住滑翔　S＋Space 放手　拖曳或雙擊看四周　R 重來</div>
-      <div class="end" data-id="end"><h1>山主醒了</h1><p data-id="result"></p><button type="button">再爬一次</button></div>`
+      <button type="button" class="menu">選關</button>
+      <div class="end" data-id="end"><h1>${TEXT.ending}</h1><p data-id="result"></p><div><button type="button" class="again">再爬一次</button>${DESERT ? '' : `<button type="button" class="next">下一關：${LEVELS[2].title}</button>`}</div></div>`
     this.root.querySelectorAll<HTMLElement>('[data-id]').forEach((el) => this.parts.set(el.dataset.id!, el))
     const track = this.root.querySelector('.track')!
     for (const cave of ROUTE.trails.filter((t) => t.cave)) {
@@ -32,7 +35,14 @@ export class Hud {
       dot.style.bottom = `${cave.points.at(-1)![1] / 2}%`
       track.append(dot)
     }
-    this.root.querySelector('button')!.addEventListener('click', onRestart)
+    const onClick = (name: string, act: () => void) => this.root.querySelector<HTMLElement>(name)?.addEventListener('click', (e) => {
+      // a focused button would be pressed again by the next jump
+      ;(e.currentTarget as HTMLElement).blur()
+      act()
+    })
+    onClick('.again', onRestart)
+    onClick('.menu', onLevels)
+    onClick('.next', () => goToLevel(2))
     document.body.append(this.root)
   }
 
@@ -70,16 +80,17 @@ export class Hud {
     }
   }
 
-  private hint({ sim }: Game): string {
+  private hint({ sim, view }: Game): string {
     const { player: p, caves } = sim
-    if (sim.atSeal) return sim.seal > 0 && p.bracing ? `別放手　${Math.round(sim.seal * 100)}%` : '按住 Shift，把手套按上封印'
+    if (sim.atSeal) return sim.seal > 0 && p.bracing ? `別放手　${Math.round(sim.seal * 100)}%` : TEXT.seal
     const cave = caves.near(p.position)
     if (cave && p.mode === 'beast') return '按住 Shift，用手套喚醒風穴'
     if (p.riding) return '按住 Space 乘風而上'
     if (p.mode === 'air') return p.gliding ? '披風展開中，會消耗體力' : '按住 Space 張開披風'
     if (caves.flow(p.position.clone().setY(p.position.y + 1))) return '跳起來並按住 Space，乘風而上'
-    if (p.mode === 'ground') return caves.highest ? '走進地面的上升氣流，跳起並按住 Space，回到風穴' : '跑向光點，從牠的左前腳爬上去'
-    if (p.climbing) return p.stamina < 45 ? '找平台休息，站穩才會恢復體力' : '只有綠色苔蘚抓得住，灰色岩壁會打滑'
+    if (p.mode === 'ground') return caves.highest ? '走進地面的上升氣流，跳起並按住 Space，回到風穴' : TEXT.start
+    if (p.climbing) return p.stamina < 45 ? '找平台休息，站穩才會恢復體力' : TEXT.rule
+    if (view.camp && p.position.distanceTo(view.camp.keeperAt) < 9) return '守護者指向巨角：沿著背往前走，爬上角尖'
     return p.stamina < 95 ? '站著休息，等體力補滿再爬' : '光點是下一個可以休息的平台'
   }
 
