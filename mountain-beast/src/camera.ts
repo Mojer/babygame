@@ -87,8 +87,10 @@ export class CameraRig {
 
     this.aside += ((p.mode === 'ground' ? 1.5 : p.mode === 'air' ? 0.6 : 0) - this.aside) * damp(1.6, dt)
     this.camera.position.copy(this.focus).addScaledVector(back, this.boom)
-    this.camera.position.x -= Math.cos(this.yaw) * this.aside
-    this.camera.position.z += Math.sin(this.yaw) * this.aside
+    // an upright phone has little room beside the player
+    const aside = this.aside * Math.min(1, this.camera.aspect)
+    this.camera.position.x -= Math.cos(this.yaw) * aside
+    this.camera.position.z += Math.sin(this.yaw) * aside
     const skin = p.anchor && this.surface.nearest(this.camera.position, CLEAR)
     this.nudge.lerp(skin ? skin.normal.multiplyScalar(CLEAR - skin.distance) : new Vector3(), damp(5, dt))
     this.camera.position.add(this.nudge)

@@ -1,6 +1,7 @@
 import elk from '../art/levels/1.jpg?url'
 import horned from '../art/levels/2.jpg?url'
 import { LEVEL, LEVELS, type Level } from '../level'
+import { byTouch } from './touch'
 
 const PICTURES: Record<Level, string> = { 1: elk, 2: horned }
 const ALL = [1, 2] as const
@@ -21,7 +22,8 @@ export const pickLevel = (canClose: boolean): Promise<void> => new Promise((reso
   root.className = 'levels'
   root.innerHTML = `<h1>選一隻巨獸</h1><div class="cards">${ALL.map((n) => `
     <button type="button" data-level="${n}"><img src="${PICTURES[n]}" alt="" width="640" height="360"><small>${LEVELS[n].place}</small><b>${LEVELS[n].title}</b><span>${LEVELS[n].blurb}</span></button>`).join('')}
-  </div><p>按 1 或 2，也可以用滑鼠點選${canClose ? '　Esc 回到遊戲' : ''}</p>`
+  </div>${canClose ? '<button type="button" class="back">回到遊戲</button>' : ''}
+  <p>${byTouch() ? '點一張卡片開始，手機橫拿看得更廣' : `按 1 或 2，也可以用滑鼠點選${canClose ? '　Esc 回到遊戲' : ''}`}</p>`
   const close = (): void => {
     removeEventListener('keydown', onKey, true)
     root.remove()
@@ -36,7 +38,8 @@ export const pickLevel = (canClose: boolean): Promise<void> => new Promise((reso
     if (n) pick(n)
   }
   addEventListener('keydown', onKey, true)
-  root.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => pick(Number(b.dataset.level) as Level)))
+  root.querySelector('.back')?.addEventListener('click', close)
+  root.querySelectorAll<HTMLButtonElement>('.cards button').forEach((b) => b.addEventListener('click', () => pick(Number(b.dataset.level) as Level)))
   document.body.append(root)
   root.querySelector<HTMLButtonElement>(`[data-level="${LEVEL}"]`)!.focus({ preventScroll: true })
 })

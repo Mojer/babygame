@@ -1,5 +1,6 @@
 import type { CameraRig } from './camera'
 import type { Controls } from './player/player'
+import { Touch, byTouch } from './ui/touch'
 
 const STICK_DEADZONE = 0.16
 
@@ -8,9 +9,11 @@ export class Input {
   private rightButton = false
   private jumpQueued = false
   private padJumpHeld = false
+  private readonly touch: Touch
   onRestart: () => void = () => {}
 
   constructor(canvas: HTMLElement, private readonly rig: CameraRig) {
+    this.touch = new Touch(canvas, rig)
     addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement).tagName === 'INPUT') return
       if (e.code === 'Space') {
@@ -27,14 +30,16 @@ export class Input {
     })
     canvas.addEventListener('contextmenu', (e) => e.preventDefault())
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') return
       if (e.button === 2) this.rightButton = true
       else canvas.setPointerCapture(e.pointerId)
     })
     addEventListener('pointerup', (e) => {
       if (e.button === 2) this.rightButton = false
     })
-    canvas.addEventListener('dblclick', () => void canvas.requestPointerLock())
+    canvas.addEventListener('dblclick', () => void (byTouch() || canvas.requestPointerLock()))
     canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return
       const locked = document.pointerLockElement === canvas
       if (locked || e.buttons & 1) rig.look(e.movementX * 0.0032, e.movementY * 0.0028)
     })
@@ -55,6 +60,14 @@ export class Input {
       glide: down('Space') > 0,
     }
     this.jumpQueued = false
+
+    if (this.touch.held('move')) {
+      c.x = this.touch.x
+      c.y = this.touch.y
+    }
+    c.brace ||= this.touch.held('brace')
+    c.glide ||= this.touch.held('jump')
+    c.jump = this.touch.takeJump() || c.jump
 
     const pad = navigator.getGamepads?.().find((g) => g?.connected)
     if (pad) {

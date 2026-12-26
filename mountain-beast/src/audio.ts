@@ -18,7 +18,9 @@ export class Sound {
     // browsers only allow sound after a gesture
     const start = () => this.start()
     addEventListener('keydown', start, { once: true })
-    addEventListener('pointerdown', start, { once: true })
+    addEventListener('pointerdown', (e) => e.pointerType === 'mouse' && start())
+    // a finger only counts as a gesture once it is lifted
+    addEventListener('pointerup', start)
     addEventListener('visibilitychange', () => void (document.hidden ? this.context?.suspend() : this.context?.resume()))
   }
 

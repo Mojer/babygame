@@ -1,4 +1,5 @@
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat } from 'three'
+import { download } from '../download'
 import brushUrl from '../art/brush.webp'
 import mossUrl from '../art/moss.webp'
 import skyUrl from '../art/sky.webp'
@@ -15,8 +16,9 @@ export const loadSheets = async (): Promise<Sheets> => {
 
 const unpack = async (url: string, across = 2, down = 2): Promise<DataTexture> => {
   const image = new Image()
-  image.src = url
+  image.src = URL.createObjectURL(await download(url))
   await image.decode()
+  URL.revokeObjectURL(image.src)
   const canvas = document.createElement('canvas')
   canvas.width = image.width
   canvas.height = image.height

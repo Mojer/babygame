@@ -3,6 +3,7 @@ import { INK } from '../look/style'
 import { DESERT, LEVELS, TEXT } from '../level'
 import type { Game } from '../main'
 import { goToLevel } from './levels'
+import { byTouch, forDevice } from './touch'
 
 const RING = 2 * Math.PI * 26
 
@@ -25,6 +26,7 @@ export class Hud {
       <div class="center" data-id="center"></div>
       <div class="notice" data-id="notice"></div>
       <div class="hint" data-id="hint"></div>
+      <div class="keys fingers"><span>左側滑動：移動</span> <span>右側滑動：看四周</span> <span>掛著時搖桿往下＋跳躍：放手</span></div>
       <div class="keys">WASD 移動　Shift／右鍵 抓緊　Space 跳躍，空中按住滑翔　S＋Space 放手　拖曳或雙擊看四周　R 重來</div>
       <button type="button" class="menu">選關</button>
       <div class="end" data-id="end"><h1>${TEXT.ending}</h1><p data-id="result"></p><div><button type="button" class="again">再爬一次</button>${DESERT ? '' : `<button type="button" class="next">下一關：${LEVELS[2].title}</button>`}</div></div>`
@@ -72,7 +74,8 @@ export class Hud {
 
     this.noticeLeft -= dt
     this.text('notice', this.noticeLeft > 0 ? this.notice : '')
-    this.text('hint', sim.finished ? '' : this.hint(game))
+    this.text('hint', sim.finished ? '' : forDevice(this.hint(game)))
+    this.root.classList.toggle('afoot', byTouch() && p.mode === 'ground')
     this.flag('end', 'on', sim.finished)
     if (sim.finished) {
       const seconds = Math.floor(sim.seconds)

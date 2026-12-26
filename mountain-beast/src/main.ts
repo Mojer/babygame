@@ -1,6 +1,7 @@
 import { PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three'
 import { DEFAULT_TUNING } from './beast/motion'
 import { Sound } from './audio'
+import { download } from './download'
 import type { Anchor } from './beast/surface'
 import { useShape } from './beast/shape'
 import { BeastView } from './beast/view'
@@ -202,7 +203,10 @@ export class Game {
   private resize(): void {
     this.renderer.setSize(innerWidth, innerHeight)
     this.post.resize(this.pace.share)
-    this.rig.camera.aspect = innerWidth / innerHeight
+    const aspect = innerWidth / innerHeight
+    this.rig.camera.aspect = aspect
+    // an upright phone sees more up and down, so that enough is left at the sides
+    this.rig.camera.fov = Math.max(52, (Math.atan(0.34 / aspect) * 360) / Math.PI)
     this.rig.camera.updateProjectionMatrix()
   }
 }
@@ -213,9 +217,13 @@ document.getElementById('loading')!.textContent = TEXT.loading
 declare global {
   interface Window { game: Game }
 }
-const load = (url: string): Promise<ArrayBuffer> => fetch(url).then((r) => r.arrayBuffer())
+const load = (url: string): Promise<ArrayBuffer> => download(url).then((file) => file.arrayBuffer())
 const chosen = wasAsked() ? null : pickLevel(false)
-const [sheets, traveller, beast] = await Promise.all([loadSheets(), load(travellerUrl), load(DESERT ? hornedUrl : elkUrl), chosen])
+const [sheets, traveller, beast] = await Promise.all([loadSheets(), load(travellerUrl), load(DESERT ? hornedUrl : elkUrl), chosen]).catch((problem: unknown) => {
+  document.getElementById('loading')!.textContent = '載入失敗，點一下重試'
+  addEventListener('click', () => location.reload())
+  throw problem
+})
 useShape(beast)
 window.game = new Game(sheets, traveller)
 document.getElementById('loading')?.remove()
